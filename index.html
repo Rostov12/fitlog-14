@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
 </head>
@@ -78,6 +78,12 @@
             <span id="heroBmiText">BMI 27.3｜BMR 1,657｜TDEE 2,237 kcal</span>
             <span id="heroPaceText">理想配速 78.6 kg</span>
           </div>
+          <div class="stamp-row" id="dailyStampRow" aria-label="今日達標徽章">
+            <span class="stamp-chip" data-stamp="weight">⚖️ 量體重</span>
+            <span class="stamp-chip" data-stamp="protein">💪 蛋白達標</span>
+            <span class="stamp-chip" data-stamp="water">💧 飲水達標</span>
+            <span class="stamp-chip" data-stamp="cal">🔥 安全赤字</span>
+          </div>
         </div>
 
         <!-- Weight & Body Fat Check-in (Supports multiple timestamped logs per day) -->
@@ -127,6 +133,18 @@
           </button>
 
           <div id="weighInList" class="weighin-list"></div>
+
+          <div class="divider"></div>
+          <div class="grid-2" style="align-items:end;">
+            <div class="field-group">
+              <label class="field-label" for="inputWaist">腰圍紀錄（選填，每週量一次更有感）</label>
+              <div class="input-unit-wrap">
+                <input id="inputWaist" class="input-box num" type="number" step="0.5" min="50" max="160" inputmode="decimal" placeholder="例如 88.0" />
+                <span class="input-unit">cm</span>
+              </div>
+            </div>
+            <div class="helper-text" id="waistHelperText" style="padding-bottom:8px;">體重卡住時看腰圍最準！</div>
+          </div>
         </div>
 
         <!-- Body Nutrition & Needs Check -->
@@ -177,6 +195,11 @@
             <div class="macro-mini"><span class="m-lbl">碳水</span><span class="m-num" id="miniC">0g</span></div>
             <div class="macro-mini"><span class="m-lbl">脂肪</span><span class="m-num" id="miniF">0g</span></div>
             <div class="macro-mini"><span class="m-lbl">熱量赤字</span><span class="m-num" id="miniDeficit">0</span></div>
+          </div>
+
+          <div id="quotaRecoBox" class="quota-box">
+            <div class="quota-head num" id="quotaHeadText">🍽️ 剩餘安全空間計算中...</div>
+            <div class="reco-row" id="quotaRecoRow"></div>
           </div>
 
           <div id="coachTipsList" class="coach-list"></div>
@@ -276,6 +299,19 @@
           <div id="predictSubtext" class="helper-text">結合累計熱量赤字與體重移動平均趨勢推算</div>
         </div>
 
+        <!-- 14-Day Challenge Calendar Wall -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              14 天減脂挑戰打卡牆
+            </h2>
+            <span id="streakPill" class="pill num">連續打卡 0 天</span>
+          </div>
+          <div id="challengeGrid" class="challenge-grid num"></div>
+          <p class="helper-text" style="margin:8px 0 0;">每格顯示當日 4 項達標印章（體重／蛋白／飲水／赤字），顏色越深代表達成率越高；點擊日期可跳轉編輯。</p>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">
@@ -290,7 +326,13 @@
           <div class="chart-wrap">
             <canvas id="weightChart" aria-label="體重變化折線圖"></canvas>
           </div>
-          <p class="helper-text" style="margin:8px 0 0;">灰虛線＝12/20 ➔ 1/3 理想配速；水藍線＝3日平滑趨勢（濾掉短期水腫波動）。</p>
+          <div class="chart-toggle-row">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text-secondary);cursor:pointer;">
+              <input id="chkShowEveningWeight" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--cost);" />
+              顯示晚間體重雙軌對照（橘色虛線）
+            </label>
+            <span class="helper-text">灰虛線＝理想配速｜水藍＝3日平滑</span>
+          </div>
         </div>
 
         <div class="card" id="bodyFatChartCard">
@@ -318,6 +360,17 @@
           </div>
         </div>
 
+        <!-- Weekly Comparison Card -->
+        <div class="card" id="weekCompareCard">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+              前 7 天 vs 後 7 天週報對比
+            </h2>
+          </div>
+          <div id="weekCompareGrid" class="week-compare-grid num"></div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">
@@ -334,6 +387,7 @@
                   <th>日期</th>
                   <th>體重</th>
                   <th>體脂</th>
+                  <th>腰圍</th>
                   <th>熱量</th>
                   <th>赤字</th>
                   <th>蛋白</th>
@@ -366,6 +420,17 @@
             <div class="macro-mini"><span class="m-lbl">有記錄天數</span><span class="m-num" id="statLoggedDays">0 天</span></div>
           </div>
           <div id="topCostList" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              我的常用套餐組合（1 秒整餐帶入）
+            </h2>
+          </div>
+          <p class="helper-text" style="margin:0 0 10px;">在「今日紀錄」各餐右上角點「+ 存為套餐」即可新增自訂組合。</p>
+          <div id="comboLibraryList" class="combo-grid"></div>
         </div>
 
         <div class="card">
@@ -418,7 +483,7 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;">
             <button id="btnForcePull" class="btn-outline" type="button" style="flex:1;font-size:12px;">⬇️ 強制以雲端最新資料覆蓋本機</button>
-            <span class="helper-text num" style="white-space:nowrap;">版本 v2.2</span>
+            <span class="helper-text num" style="white-space:nowrap;">版本 v3.0</span>
           </div>
 
           <div id="qrBox" class="qr-container" style="display:none;">
@@ -576,6 +641,10 @@
       </div>
 
       <div id="mealQuickPane">
+        <div id="quickCombosWrap" style="margin-bottom:10px;">
+          <div class="field-label" style="margin-bottom:6px;">⚡ 一鍵帶入整組套餐</div>
+          <div id="quickCombosGrid" class="combo-grid" style="margin-bottom:4px;"></div>
+        </div>
         <div class="portion-bar">
           <span class="field-label" style="margin:0;">份量倍率</span>
           <div class="segmented" id="portionSwitch">
@@ -698,6 +767,6 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=7" defer></script>
+  <script src="./app.js?v=8" defer></script>
 </body>
 </html>

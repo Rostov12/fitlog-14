@@ -151,16 +151,63 @@ let isSyncing = false;
 let quickPortionMult = 1;
 let quickFilterTag = 'all';
 let quickSearchKw = '';
+let showEveningWeight = true;
+
+function getDefaultCombos() {
+  return [
+    {
+      id: 'c_breakfast_std',
+      name: '早餐・高蛋白黑檸檬標配',
+      mealType: 'breakfast',
+      items: [
+        { name: 'BODY GOALS 高蛋白粉 (31g)', kcal: 120, protein: 20, carbs: 5, fat: 2, cost: 40, tags: ['protein'] },
+        { name: '豌豆蛋白粉 (1匙 約10g)', kcal: 40, protein: 8, carbs: 1, fat: 0.5, cost: 12, tags: ['protein'] },
+        { name: '黑檸檬水 (1500cc)', kcal: 0, protein: 0, carbs: 0, fat: 0, cost: 10, tags: ['hydration'] }
+      ]
+    },
+    {
+      id: 'c_lunch_std',
+      name: '午餐・抹茶高蛋白＋雞胸玉米',
+      mealType: 'lunch',
+      items: [
+        { name: 'BODY GOALS 抹茶高蛋白 (31g)', kcal: 125, protein: 20, carbs: 6, fat: 2, cost: 40, tags: ['protein'] },
+        { name: '美味堂 輕麻辣沙拉雞胸', kcal: 125, protein: 23, carbs: 3, fat: 2, cost: 59, tags: ['protein'] },
+        { name: '水煮黃玉米 (1根)', kcal: 195, protein: 5, carbs: 38, fat: 2, cost: 30, tags: ['carb', 'fiber'] }
+      ]
+    },
+    {
+      id: 'c_dinner_std',
+      name: '晚餐・抹茶高蛋白＋烤地瓜蛋',
+      mealType: 'dinner',
+      items: [
+        { name: 'BODY GOALS 抹茶高蛋白 (31g)', kcal: 125, protein: 20, carbs: 6, fat: 2, cost: 40, tags: ['protein'] },
+        { name: '全聯 烤地瓜 (1條約200g)', kcal: 260, protein: 3, carbs: 58, fat: 1, cost: 39, tags: ['carb', 'fiber'] },
+        { name: '水煮蛋 (1顆)', kcal: 75, protein: 7, carbs: 0.5, fat: 5, cost: 12, tags: ['protein', 'fat'] }
+      ]
+    }
+  ];
+}
+
+function ensureCombos(st) {
+  if (!Array.isArray(st.combos) || st.combos.length === 0) {
+    st.combos = getDefaultCombos();
+  }
+  return st.combos;
+}
 
 function loadLocalState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.profile && parsed.days) return parsed;
+      if (parsed && parsed.profile && parsed.days) {
+        ensureCombos(parsed);
+        return parsed;
+      }
     }
   } catch (e) {}
   const def = getDefaultData();
+  ensureCombos(def);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
   return def;
 }
@@ -343,6 +390,32 @@ function renderToday() {
   document.getElementById('heroBmiText').textContent = `BMI ${bmi}｜BMR ${bmr.toLocaleString()}｜TDEE ${tdee.toLocaleString()} kcal`;
   document.getElementById('heroPaceText').textContent = `今日理想配速 ${idealToday.toFixed(1)} kg`;
 
+  // Daily 4 Stamps inside Hero Card
+  const stamps = getDayStamps(day);
+  document.querySelectorAll('#dailyStampRow .stamp-chip').forEach((el) => {
+    el.classList.toggle('done', !!stamps[el.dataset.stamp]);
+  });
+
+  // Waist input & delta helper
+  const waistInp = document.getElementById('inputWaist');
+  if (waistInp && document.activeElement !== waistInp) {
+    waistInp.value = day.waistCm !== null && day.waistCm !== undefined && day.waistCm !== '' ? day.waistCm : '';
+  }
+  const waistHelper = document.getElementById('waistHelperText');
+  if (waistHelper) {
+    const waistDates = Object.keys(state.days).sort().filter((d) => state.days[d]?.waistCm);
+    if (waistDates.length >= 2) {
+      const firstW = Number(state.days[waistDates[0]].waistCm);
+      const lastW = Number(state.days[waistDates[waistDates.length - 1]].waistCm);
+      const dw = lastW - firstW;
+      waistHelper.textContent = `最新 ${lastW.toFixed(1)} cm（較首次 ${dw > 0 ? '+' : ''}${dw.toFixed(1)} cm）`;
+    } else if (waistDates.length === 1) {
+      waistHelper.textContent = `已記錄基準腰圍 ${Number(state.days[waistDates[0]].waistCm).toFixed(1)} cm`;
+    } else {
+      waistHelper.textContent = '體重卡住時看腰圍最準！';
+    }
+  }
+
   // Weight & Body Fat (Timestamped multiple logs per day)
   const tInput = document.getElementById('inputWeighTime');
   const pSelect = document.getElementById('selectWeighPeriod');
@@ -400,6 +473,8 @@ function renderToday() {
   document.getElementById('miniF').textContent = `${totals.fat}g`;
   document.getElementById('miniDeficit').textContent = totals.kcal > 0 ? `-${deficit}` : '--';
 
+  renderQuotaReco(day, totals);
+
   // Smart Coach Tips
   const tips = [];
   if (totals.kcal > 0 && totals.kcal < p.calorieMin) {
@@ -456,6 +531,86 @@ function renderToday() {
 
   // Meals List
   renderMealsList(day);
+}
+
+function getDayStamps(day) {
+  if (!day) return { weight: false, protein: false, water: false, cal: false, count: 0 };
+  const p = state.profile;
+  const t = calcDayTotals(day);
+  const hasWeight = (day.weight !== null && day.weight !== '' && !isNaN(Number(day.weight))) || (day.weighIns || []).length > 0;
+  const proteinMet = t.protein >= (p.proteinTarget * 0.9);
+  const waterMet = (Number(day.waterCc) || 0) >= p.waterTarget;
+  const calInZone = t.kcal > 0 && t.kcal >= (p.calorieMin - 150) && t.kcal <= p.calorieMax;
+  const count = [hasWeight, proteinMet, waterMet, calInZone].filter(Boolean).length;
+  return { weight: hasWeight, protein: proteinMet, water: waterMet, cal: calInZone, count };
+}
+
+function renderQuotaReco(day, totals) {
+  const headEl = document.getElementById('quotaHeadText');
+  const rowEl = document.getElementById('quotaRecoRow');
+  if (!headEl || !rowEl) return;
+  const p = state.profile;
+  const remCal = p.calorieMax - totals.kcal;
+  const remProt = Math.max(0, Math.round(p.proteinTarget - totals.protein));
+  const remBudget = p.dailyBudget - totals.cost;
+
+  if (remCal <= 0) {
+    headEl.textContent = `🍽️ 今日熱量已達上限（超出 ${Math.abs(remCal)} kcal），建議喝水或散步消化`;
+    rowEl.innerHTML = '';
+    return;
+  }
+
+  headEl.textContent = `🍽️ 剩餘安全空間：還可吃 ${remCal} kcal ｜ 蛋白缺 ${remProt}g ｜ 預算剩 ${remBudget >= 0 ? '$' + remBudget : '-$' + Math.abs(remBudget)}`;
+
+  // Smart pick up to 3 matching presets that fit remaining calories
+  const needVeg = !totals.tags.has('veg');
+  const needFat = totals.fat < 20;
+  const candidates = state.presets.filter((pr) => pr.kcal > 0 && pr.kcal <= remCal + 40);
+  const scored = candidates.map((pr) => {
+    let score = 0;
+    const tags = pr.tags || [];
+    if (needVeg && (tags.includes('veg') || tags.includes('fiber'))) score += 30;
+    if (remProt >= 10 && pr.protein >= 7) score += 25;
+    if (needFat && tags.includes('fat')) score += 18;
+    if (pr.kcal <= remCal) score += 10;
+    return { pr, score };
+  }).sort((a, b) => b.score - a.score).slice(0, 3);
+
+  if (!scored.length) {
+    rowEl.innerHTML = `<span class="helper-text">今日配額已接近完美，喝杯水或黑檸檬水收尾吧！</span>`;
+    return;
+  }
+
+  rowEl.innerHTML = scored.map(({ pr }) => `
+    <button class="reco-chip num" type="button" data-reco-id="${escHtml(pr.id)}">
+      + ${escHtml(pr.name.split(' ')[0])} (${pr.kcal}k / $${pr.cost})
+    </button>
+  `).join('');
+
+  rowEl.querySelectorAll('[data-reco-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pr = state.presets.find((x) => x.id === btn.dataset.recoId);
+      if (!pr) return;
+      const d = ensureDay(currentDate);
+      const h = new Date().getHours();
+      const mealType = h < 10 ? 'breakfast' : (h < 15 ? 'lunch' : (h < 21 ? 'dinner' : 'snack'));
+      d.meals.push({
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        mealType,
+        time: nowTimeHHMM(),
+        name: pr.name,
+        kcal: pr.kcal,
+        protein: pr.protein,
+        carbs: pr.carbs,
+        fat: pr.fat,
+        cost: pr.cost,
+        tags: [...(pr.tags || [])]
+      });
+      saveState(true);
+      renderToday();
+      showToast(`已一鍵補餐：${pr.name}`);
+    });
+  });
 }
 
 function renderWeighIns(day) {
@@ -535,12 +690,36 @@ function renderMealsList(day) {
       <div class="meal-group">
         <div class="meal-group-head">
           <span class="meal-group-title">${MEAL_LABELS[type]}</span>
-          <span class="meal-group-sum num">${sumKcal} kcal｜$${sumCost}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${items.length >= 2 ? `<button class="save-combo-btn" type="button" data-save-combo="${type}">+ 存為套餐</button>` : ''}
+            <span class="meal-group-sum num">${sumKcal} kcal｜$${sumCost}</span>
+          </div>
         </div>
         ${bodyHtml}
       </div>
     `;
   }).join('');
+
+  container.querySelectorAll('[data-save-combo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const type = btn.dataset.saveCombo;
+      const items = grouped[type] || [];
+      if (items.length < 2) return;
+      const defName = `${MEAL_LABELS[type]}・自訂套餐 (${items.length}項)`;
+      const cname = prompt('請幫這組套餐取個名稱：', defName);
+      if (!cname || !cname.trim()) return;
+      ensureCombos(state).unshift({
+        id: 'c_' + Date.now(),
+        name: cname.trim(),
+        mealType: type,
+        items: items.map((m) => ({
+          name: m.name, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, cost: m.cost, tags: [...(m.tags || [])]
+        }))
+      });
+      saveState(true);
+      showToast(`已存為常用套餐：${cname.trim()}`);
+    });
+  });
 
   container.querySelectorAll('[data-edit-meal]').forEach((el) => {
     el.addEventListener('click', () => openMealModal(el.dataset.editMeal));
@@ -586,6 +765,11 @@ function renderTrends() {
     const v = state.days[d]?.weight;
     return v !== null && v !== undefined && v !== '' ? Number(v) : null;
   });
+  const eveningWeights = dates.map((d) => {
+    const list = state.days[d]?.weighIns || [];
+    const ev = list.filter((x) => (x.period === 'evening' || (x.time && x.time >= '12:00')) && x.weight !== null && x.weight !== '' && !isNaN(Number(x.weight)));
+    return ev.length ? Number(ev[ev.length - 1].weight) : null;
+  });
   const idealWeights = dates.map((d) => getIdealWeightForDate(d));
   // 3-day moving average smooth trend line (ignores null gaps)
   const smoothWeights = dates.map((_, idx) => {
@@ -601,6 +785,50 @@ function renderTrends() {
     return v !== null && v !== undefined && v !== '' ? Number(v) : null;
   });
 
+  // Render 14-Day Challenge Wall & Streak
+  const gridEl = document.getElementById('challengeGrid');
+  const streakEl = document.getElementById('streakPill');
+  if (gridEl) {
+    const todayIso = toLocalDateStr(new Date());
+    const challengeDates = [];
+    let cCur = state.profile.startDate;
+    for (let i = 0; i < 15 && cCur <= state.profile.targetDate; i++) {
+      challengeDates.push(cCur);
+      cCur = addDaysStr(cCur, 1);
+    }
+    let streak = 0;
+    const checkList = challengeDates.filter((d) => d <= todayIso).reverse();
+    for (const d of checkList) {
+      const rec = state.days[d];
+      const st = getDayStamps(rec);
+      if (st.count >= 2 || (rec && ((rec.meals || []).length > 0 || rec.weight !== null))) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    if (streakEl) streakEl.textContent = `🔥 連續打卡 ${streak} 天`;
+
+    gridEl.innerHTML = challengeDates.map((d) => {
+      const st = getDayStamps(state.days[d]);
+      const cls = st.count === 4 ? 'perfect' : (st.count >= 2 ? 'good' : (st.count === 1 ? 'partial' : ''));
+      const todayCls = d === todayIso ? ' today-ring' : '';
+      return `
+        <button class="cal-cell ${cls}${todayCls}" type="button" data-cal-jump="${d}" title="${d}：完成 ${st.count}/4 項">
+          <span class="cal-day">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}</span>
+          <span class="cal-score">${st.count > 0 ? `${st.count}/4` : '·'}</span>
+        </button>
+      `;
+    }).join('');
+
+    gridEl.querySelectorAll('[data-cal-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentDate = btn.dataset.calJump;
+        switchTab('today');
+      });
+    });
+  }
+
   const { latestW, latestDate, latestBf } = getLatestWeightInfo();
   document.getElementById('latestBfPill').textContent = latestBf !== null ? `最新 ${latestBf.toFixed(1)}%` : '尚無體脂紀錄';
   document.getElementById('bodyFatChartCard').style.display = chartMode === 'dual' ? 'none' : 'block';
@@ -610,7 +838,7 @@ function renderTrends() {
     if (charts.weight) charts.weight.destroy();
     const wDatasets = [
       {
-        label: '實際體重 (kg)',
+        label: '晨起/代表體重 (kg)',
         data: actualWeights,
         borderColor: '#059669',
         backgroundColor: 'rgba(5, 150, 105, 0.12)',
@@ -647,6 +875,25 @@ function renderTrends() {
         yAxisID: 'y'
       }
     ];
+
+    if (showEveningWeight && eveningWeights.some((v) => v !== null)) {
+      wDatasets.splice(1, 0, {
+        label: '晚間體重 (kg)',
+        data: eveningWeights,
+        borderColor: '#D97706',
+        backgroundColor: '#FEF3C7',
+        borderWidth: 2,
+        borderDash: [4, 3],
+        pointRadius: 4,
+        pointBackgroundColor: '#FFFFFF',
+        pointBorderColor: '#D97706',
+        pointBorderWidth: 2,
+        tension: 0.25,
+        spanGaps: true,
+        fill: false,
+        yAxisID: 'y'
+      });
+    }
 
     const wScales = {
       x: { grid: { display: false }, ticks: { color: '#64748B', maxRotation: 0 } },
@@ -822,6 +1069,7 @@ function renderTrends() {
         <td><strong>${formatShortDate(d)}</strong></td>
         <td>${weightCell}</td>
         <td>${rec.bodyFat !== null && rec.bodyFat !== '' ? `${Number(rec.bodyFat).toFixed(1)}%` : '--'}</td>
+        <td>${rec.waistCm ? `${Number(rec.waistCm).toFixed(1)}cm` : '--'}</td>
         <td>${t.kcal || '--'}</td>
         <td>${deficitHtml}</td>
         <td>${t.protein ? `${t.protein}g` : '--'}</td>
@@ -889,6 +1137,47 @@ function renderTrends() {
     }
   }
 
+  // Weekly Comparison Card (Week 1: Day 1-7 vs Week 2: Day 8-15)
+  const wcGrid = document.getElementById('weekCompareGrid');
+  if (wcGrid) {
+    const startD = state.profile.startDate;
+    const midD = addDaysStr(startD, 7);
+    const summarizePeriod = (title, fromD, toD) => {
+      const pDays = sortedAsc.filter((d) => d >= fromD && d < toD);
+      const ws = pDays.map((d) => state.days[d]?.weight).filter((v) => v !== null && v !== undefined && v !== '' && !isNaN(Number(v))).map(Number);
+      const avgW = ws.length ? `${(ws.reduce((a, b) => a + b, 0) / ws.length).toFixed(1)} kg` : '--';
+      let sumDef = 0, defCnt = 0, sumCost = 0, exCnt = 0;
+      let latestWaist = null;
+      for (const d of pDays) {
+        const rec = state.days[d];
+        const t = calcDayTotals(rec);
+        sumCost += t.cost;
+        if (rec.exercise?.level && rec.exercise.level !== 'none') exCnt++;
+        if (rec.waistCm) latestWaist = Number(rec.waistCm);
+        if (t.kcal > 0) {
+          const { tdee } = calcBmrTdee(weightForDay[d]);
+          sumDef += (tdee + t.exKcal - t.kcal);
+          defCnt++;
+        }
+      }
+      const avgDef = defCnt ? `${Math.round(sumDef / defCnt)} kcal` : '--';
+      return `
+        <div class="week-col">
+          <div class="week-col-title">${title}</div>
+          <div class="week-stat-line"><span>平均體重</span><strong>${avgW}</strong></div>
+          <div class="week-stat-line"><span>日均赤字</span><strong>${avgDef}</strong></div>
+          <div class="week-stat-line"><span>最新腰圍</span><strong>${latestWaist ? `${latestWaist.toFixed(1)} cm` : '--'}</strong></div>
+          <div class="week-stat-line"><span>運動天數</span><strong>${exCnt} 天</strong></div>
+          <div class="week-stat-line"><span>累計餐費</span><strong>$${Math.round(sumCost)}</strong></div>
+        </div>
+      `;
+    };
+    const endExcl = addDaysStr(state.profile.targetDate, 1);
+    wcGrid.innerHTML =
+      summarizePeriod(`第 1 週 (${startD.slice(5).replace('-', '/')} 起)`, startD, midD) +
+      summarizePeriod(`第 2 週 (${midD.slice(5).replace('-', '/')} 起)`, midD, endExcl);
+  }
+
   tbody.querySelectorAll('tr[data-jump-date]').forEach((tr) => {
     tr.addEventListener('click', () => {
       currentDate = tr.dataset.jumpDate;
@@ -931,6 +1220,37 @@ function renderLibrary() {
         </div>
       `).join('')
     : '';
+
+  // Render Saved Combos in Library Tab
+  const comboLib = document.getElementById('comboLibraryList');
+  if (comboLib) {
+    const combos = ensureCombos(state);
+    comboLib.innerHTML = combos.map((c) => {
+      const sumK = Math.round((c.items || []).reduce((s, x) => s + (Number(x.kcal) || 0), 0));
+      const sumP = Math.round((c.items || []).reduce((s, x) => s + (Number(x.protein) || 0), 0));
+      const sumC = Math.round((c.items || []).reduce((s, x) => s + (Number(x.cost) || 0), 0));
+      return `
+        <div class="combo-card">
+          <div>
+            <div class="preset-name">${escHtml(c.name)}</div>
+            <div class="preset-sub num">${(c.items || []).length} 項｜${sumK} kcal｜蛋白 ${sumP}g｜$${sumC}</div>
+          </div>
+          <button class="del-btn" type="button" data-del-combo="${escHtml(c.id)}" aria-label="刪除此套餐">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+    comboLib.querySelectorAll('[data-del-combo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('確定要刪除此常用套餐嗎？')) return;
+        state.combos = ensureCombos(state).filter((x) => x.id !== btn.dataset.delCombo);
+        saveState(true);
+        renderLibrary();
+        showToast('已刪除套餐');
+      });
+    });
+  }
 
   const listEl = document.getElementById('presetLibraryList');
   listEl.innerHTML = state.presets.map((p) => `
@@ -1007,11 +1327,13 @@ function mergeStates(localSt, remoteSt) {
   if (!remoteSt || !remoteSt.days) return localSt;
   const merged = JSON.parse(JSON.stringify(localSt));
 
-  // Merge profile & presets by newer root epoch timestamp (handles +08:00 vs Z properly)
+  // Merge profile, presets & combos by newer root epoch timestamp
   if (toEpochMs(remoteSt.updatedAt) > toEpochMs(localSt.updatedAt)) {
     if (remoteSt.profile) merged.profile = { ...merged.profile, ...remoteSt.profile };
     if (Array.isArray(remoteSt.presets) && remoteSt.presets.length) merged.presets = remoteSt.presets;
+    if (Array.isArray(remoteSt.combos) && remoteSt.combos.length) merged.combos = remoteSt.combos;
   }
+  ensureCombos(merged);
 
   // Per-day epoch timestamp merge so Android & PC never overwrite each other's newer day
   const allDates = new Set([...Object.keys(localSt.days || {}), ...Object.keys(remoteSt.days || {})]);
@@ -1119,6 +1441,7 @@ async function forcePullFromCloud() {
     if (!remoteData || !remoteData.days) throw new Error('雲端資料格式錯誤');
 
     state = remoteData;
+    ensureCombos(state);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     syncCfg.lastSync = nowTimeHHMM();
     saveSyncCfg();
@@ -1162,6 +1485,67 @@ function checkPairingHash() {
 }
 
 // ================= Modals =================
+function renderQuickCombos() {
+  const wrap = document.getElementById('quickCombosWrap');
+  const grid = document.getElementById('quickCombosGrid');
+  if (!wrap || !grid) return;
+  const combos = ensureCombos(state);
+  if (!combos.length) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  grid.innerHTML = combos.map((c) => {
+    const sumK = Math.round((c.items || []).reduce((s, x) => s + (Number(x.kcal) || 0), 0));
+    const sumP = Math.round((c.items || []).reduce((s, x) => s + (Number(x.protein) || 0), 0));
+    const sumC = Math.round((c.items || []).reduce((s, x) => s + (Number(x.cost) || 0), 0));
+    return `
+      <button class="combo-card" type="button" data-apply-combo="${escHtml(c.id)}">
+        <div>
+          <div class="preset-name">⚡ ${escHtml(c.name)}</div>
+          <div class="preset-sub num">${(c.items || []).length} 項｜${sumK} kcal｜蛋白 ${sumP}g</div>
+        </div>
+        <span class="preset-price num">$${sumC}</span>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-apply-combo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const combo = ensureCombos(state).find((x) => x.id === btn.dataset.applyCombo);
+      if (!combo) return;
+      const day = ensureDay(currentDate);
+      const mealType = document.getElementById('mealTypeSelect').value || combo.mealType || 'snack';
+      const time = document.getElementById('mealTimeInput').value || nowTimeHHMM();
+      let addedWater = 0;
+      (combo.items || []).forEach((it, idx) => {
+        day.meals.push({
+          id: `m_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          mealType,
+          time,
+          name: it.name,
+          kcal: Number(it.kcal) || 0,
+          protein: Number(it.protein) || 0,
+          carbs: Number(it.carbs) || 0,
+          fat: Number(it.fat) || 0,
+          cost: Number(it.cost) || 0,
+          tags: [...(it.tags || [])]
+        });
+        if (it.name && it.name.includes('1500cc')) {
+          addedWater += 1500;
+        }
+      });
+      if (addedWater > 0) {
+        day.waterCc = (Number(day.waterCc) || 0) + addedWater;
+      }
+      saveState(true);
+      renderToday();
+      closeMealModal();
+      showToast(`已一鍵帶入套餐：${combo.name}（${(combo.items || []).length} 項）`);
+    });
+  });
+}
+
 function renderQuickPresetGrid() {
   const grid = document.getElementById('quickPresetGrid');
   if (!grid) return;
@@ -1284,6 +1668,7 @@ function openMealModal(editMealId = null) {
     document.querySelectorAll('#quickFilterPills .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.filter === 'all'));
 
     setMealModalTab('quick');
+    renderQuickCombos();
     renderQuickPresetGrid();
   }
 
@@ -1372,7 +1757,7 @@ function copyTodayReport() {
 }
 
 function exportCsv() {
-  const rows = [['日期', '體重(kg)', '體脂(%)', '熱量(kcal)', '預估赤字(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '飲水(cc)', '排便(次)', '出汗運動', '運動分鐘', '餐費(元)', '餐點摘要']];
+  const rows = [['日期', '體重(kg)', '體脂(%)', '腰圍(cm)', '熱量(kcal)', '預估赤字(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '飲水(cc)', '排便(次)', '睡眠', '出汗運動', '運動分鐘', '餐費(元)', '餐點摘要']];
   let runningW = state.profile.startWeight;
   for (const d of Object.keys(state.days).sort()) {
     const rec = state.days[d];
@@ -1387,6 +1772,7 @@ function exportCsv() {
       d,
       rec.weight ?? '',
       rec.bodyFat ?? '',
+      rec.waistCm ?? '',
       t.kcal,
       defVal,
       t.protein,
@@ -1394,6 +1780,7 @@ function exportCsv() {
       t.fat,
       rec.waterCc || 0,
       rec.bowelCount || 0,
+      rec.sleep || '',
       SWEAT_LABELS[rec.exercise?.level || 'none']?.label || '未運動',
       rec.exercise?.minutes || 0,
       t.cost,
@@ -1491,6 +1878,23 @@ function initEvents() {
   }
 
   document.getElementById('btnAddWeighIn').addEventListener('click', submitWeighIn);
+  const waistInp = document.getElementById('inputWaist');
+  if (waistInp) {
+    waistInp.addEventListener('change', (e) => {
+      const day = ensureDay(currentDate);
+      day.waistCm = e.target.value === '' ? null : Number(e.target.value);
+      saveState(true);
+      renderToday();
+      showToast('腰圍已記錄');
+    });
+  }
+  const chkEv = document.getElementById('chkShowEveningWeight');
+  if (chkEv) {
+    chkEv.addEventListener('change', (e) => {
+      showEveningWeight = !!e.target.checked;
+      renderTrends();
+    });
+  }
   document.getElementById('selectWeighPeriod').addEventListener('change', (e) => {
     e.target.dataset.userPicked = '1';
   });
