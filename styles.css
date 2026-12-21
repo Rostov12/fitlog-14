@@ -356,7 +356,9 @@ button {
 
 .hero-meta-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 4px 10px;
   font-size: 12px;
   opacity: 0.94;
 }

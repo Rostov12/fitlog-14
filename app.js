@@ -302,7 +302,7 @@ function renderToday() {
 
   const bmi = (latestW / Math.pow(p.heightCm / 100, 2)).toFixed(1);
   const idealToday = getIdealWeightForDate(currentDate);
-  document.getElementById('heroBmiText').textContent = `BMI ${bmi}｜BMR ${bmr.toLocaleString()} kcal`;
+  document.getElementById('heroBmiText').textContent = `BMI ${bmi}｜BMR ${bmr.toLocaleString()}｜TDEE ${tdee.toLocaleString()} kcal`;
   document.getElementById('heroPaceText').textContent = `今日理想配速 ${idealToday.toFixed(1)} kg`;
 
   // Weight & Body Fat Inputs
