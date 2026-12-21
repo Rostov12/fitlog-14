@@ -151,7 +151,94 @@ let isSyncing = false;
 let quickPortionMult = 1;
 let quickFilterTag = 'all';
 let quickSearchKw = '';
+let quickStoreFilter = 'pinned';
+let libStoreFilter = 'all';
+let libSearchKw = '';
 let showEveningWeight = true;
+
+const STORE_META = {
+  home: { label: '自備', cls: 'home' },
+  px: { label: '全聯', cls: 'px' },
+  '711': { label: '7-11', cls: 's711' },
+  other: { label: '外食', cls: 'other' }
+};
+
+function getCuratedStorePresets() {
+  return [
+    // 🏠 自備 / 沖泡
+    { id: 'p_bg_matcha', name: 'BODY GOALS 抹茶高蛋白 (31g)', kcal: 125, protein: 20, carbs: 6, fat: 2, cost: 40, tags: ['protein'], store: 'home', pinned: true },
+    { id: 'p_bg_other', name: 'BODY GOALS 高蛋白粉 (31g)', kcal: 120, protein: 20, carbs: 5, fat: 2, cost: 40, tags: ['protein'], store: 'home', pinned: true },
+    { id: 'p_pea', name: '豌豆蛋白粉 (1匙 約10g)', kcal: 40, protein: 8, carbs: 1, fat: 0.5, cost: 12, tags: ['protein'], store: 'home', pinned: true },
+    { id: 'p_blacklemon', name: '黑檸檬水 (1500cc)', kcal: 0, protein: 0, carbs: 0, fat: 0, cost: 10, tags: ['hydration'], store: 'home', pinned: true },
+    { id: 'p_boiledegg', name: '水煮蛋 (1顆)', kcal: 75, protein: 7, carbs: 0.5, fat: 5, cost: 12, tags: ['protein', 'fat'], store: 'home', pinned: true },
+    { id: 'p_nuts', name: '無調味綜合堅果 (10g)', kcal: 62, protein: 2, carbs: 2, fat: 5.5, cost: 15, tags: ['fat'], store: 'home', pinned: true },
+
+    // 🛒 全聯 PX Mart
+    { id: 'p_chicken_spicy', name: '美味堂 輕麻辣沙拉雞胸', kcal: 125, protein: 23, carbs: 3, fat: 2, cost: 59, tags: ['protein'], store: 'px', pinned: true },
+    { id: 'p_px_chicken_lemon', name: '美味堂 青檸紅藜／柚子胡椒沙拉胸', kcal: 115, protein: 22, carbs: 2, fat: 1.5, cost: 59, tags: ['protein'], store: 'px', pinned: false },
+    { id: 'p_px_oilchicken', name: '美味堂 產銷履歷油雞胸 (去皮100g)', kcal: 135, protein: 21, carbs: 1, fat: 4.5, cost: 30, tags: ['protein'], store: 'px', pinned: false },
+    { id: 'p_sweetpotato', name: '全聯 烤地瓜 (1條約200g)', kcal: 260, protein: 3, carbs: 58, fat: 1, cost: 39, tags: ['carb', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_corn', name: '水煮黃玉米 (1根)', kcal: 195, protein: 5, carbs: 38, fat: 2, cost: 30, tags: ['carb', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_px_edamame', name: '全聯 冷凍鹽味毛豆莢 (100g)', kcal: 115, protein: 12, carbs: 9, fat: 4, cost: 35, tags: ['protein', 'veg', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_px_tofu', name: '全聯 盒裝嫩豆腐 (300g整盒)', kcal: 180, protein: 16, carbs: 6, fat: 9, cost: 20, tags: ['protein', 'fat'], store: 'px', pinned: false },
+    { id: 'p_px_yogurt', name: '質立 無糖希臘式優格 (100g份)', kcal: 85, protein: 6.7, carbs: 5, fat: 4, cost: 18, tags: ['protein'], store: 'px', pinned: false },
+    { id: 'p_px_soymilk', name: '全聯 大醇豆／義美無糖豆漿 (400ml)', kcal: 140, protein: 15, carbs: 6, fat: 6, cost: 15, tags: ['protein', 'hydration'], store: 'px', pinned: false },
+    { id: 'p_px_salad', name: '全聯 截切生菜沙拉／燙青菜', kcal: 45, protein: 2, carbs: 7, fat: 0.5, cost: 45, tags: ['veg', 'fiber'], store: 'px', pinned: true },
+
+    // 🏪 7-11
+    { id: 'p_711_garlicbox', name: '7-11 香蒜烤雞鮮蔬餐盒', kcal: 365, protein: 24, carbs: 42, fat: 10, cost: 99, tags: ['protein', 'carb', 'veg'], store: '711', pinned: true },
+    { id: 'p_711_21plusbox', name: '7-11 21Plus 高蛋白烤雞餐盒', kcal: 410, protein: 27, carbs: 46, fat: 11, cost: 99, tags: ['protein', 'carb', 'veg'], store: '711', pinned: false },
+    { id: 'p_chicken_std', name: '7-11 舒肥雞胸肉 (原味/香草/鹽麴)', kcal: 130, protein: 24, carbs: 2, fat: 2, cost: 59, tags: ['protein'], store: '711', pinned: false },
+    { id: 'p_711_salad', name: '7-11 一日野菜沙拉 (和風醬用一半)', kcal: 85, protein: 3.5, carbs: 11, fat: 2.5, cost: 59, tags: ['veg', 'fiber'], store: '711', pinned: true },
+    { id: 'p_711_fibersoy', name: '7-11 統一陽光無糖高纖豆漿 (450ml)', kcal: 160, protein: 15.5, carbs: 12, fat: 6, cost: 30, tags: ['protein', 'fiber', 'hydration'], store: '711', pinned: false },
+    { id: 'p_711_prosoy', name: '7-11 高蛋白鮮豆漿 (400ml)', kcal: 185, protein: 22, carbs: 8, fat: 7, cost: 39, tags: ['protein', 'hydration'], store: '711', pinned: false },
+    { id: 'p_711_onigiri', name: '7-11 鮭魚三角御飯糰', kcal: 195, protein: 6.5, carbs: 34, fat: 3.5, cost: 42, tags: ['carb'], store: '711', pinned: false },
+    { id: 'p_711_oden', name: '7-11 關東煮蔬菜組 (蘿蔔+娃娃菜+菇)', kcal: 60, protein: 4, carbs: 11, fat: 0.5, cost: 60, tags: ['veg', 'fiber'], store: '711', pinned: false },
+    { id: 'p_teaegg', name: '7-11 茶葉蛋 (1顆)', kcal: 75, protein: 7, carbs: 1, fat: 5, cost: 13, tags: ['protein', 'fat'], store: '711', pinned: false },
+    { id: 'p_711_softegg', name: '7-11 石安牧場溏心蛋 (1顆)', kcal: 72, protein: 6, carbs: 1.5, fat: 4.5, cost: 24, tags: ['protein', 'fat'], store: '711', pinned: false },
+    { id: 'p_711_icesp', name: '7-11 冰烤地瓜 (中條)', kcal: 210, protein: 2.5, carbs: 48, fat: 0.5, cost: 35, tags: ['carb', 'fiber'], store: '711', pinned: false },
+    { id: 'p_americano', name: '7-11 無糖美式咖啡 (大杯)', kcal: 15, protein: 0, carbs: 2, fat: 0, cost: 45, tags: ['hydration'], store: '711', pinned: true },
+
+    // 🥗 外食 / 其他
+    { id: 'p_greens', name: '外食 燙青菜 (少油無肉燥)', kcal: 55, protein: 2.5, carbs: 7, fat: 2, cost: 45, tags: ['veg', 'fiber'], store: 'other', pinned: false },
+    { id: 'p_soymilk', name: '早餐店 無糖豆漿 (400ml)', kcal: 140, protein: 14, carbs: 8, fat: 6, cost: 25, tags: ['protein', 'hydration'], store: 'other', pinned: false }
+  ];
+}
+
+function inferStore(preset) {
+  if (preset.store && STORE_META[preset.store]) return preset.store;
+  const n = preset.name || '';
+  if (n.includes('7-11') || n.includes('超商') || n.includes('茶葉蛋') || n.includes('美式')) return '711';
+  if (n.includes('全聯') || n.includes('美味堂') || n.includes('玉米') || n.includes('質立') || n.includes('毛豆')) return 'px';
+  if (n.includes('BODY GOALS') || n.includes('豌豆') || n.includes('黑檸檬') || n.includes('水煮蛋') || n.includes('堅果')) return 'home';
+  return 'other';
+}
+
+function ensureStorePresets(st) {
+  if (!Array.isArray(st.presets)) st.presets = [];
+  const curated = getCuratedStorePresets();
+  const curatedById = new Map(curated.map((x) => [x.id, x]));
+
+  // 1. Tag existing presets non-destructively (keeps user custom prices/kcal)
+  st.presets.forEach((p) => {
+    const ref = curatedById.get(p.id);
+    if (!p.store) p.store = ref ? ref.store : inferStore(p);
+    if (typeof p.pinned !== 'boolean') p.pinned = ref ? !!ref.pinned : false;
+  });
+
+  // 2. One-time seed of newly added PX Mart & 7-11 curated items
+  if ((st.catalogSeedVersion || 0) < 2) {
+    const existingIds = new Set(st.presets.map((p) => p.id));
+    const existingNames = new Set(st.presets.map((p) => (p.name || '').trim()));
+    for (const item of curated) {
+      if (!existingIds.has(item.id) && !existingNames.has(item.name)) {
+        st.presets.push({ ...item, tags: [...item.tags] });
+      }
+    }
+    st.catalogSeedVersion = 2;
+  }
+  return st.presets;
+}
 
 function getDefaultCombos() {
   return [
@@ -184,6 +271,15 @@ function getDefaultCombos() {
         { name: '全聯 烤地瓜 (1條約200g)', kcal: 260, protein: 3, carbs: 58, fat: 1, cost: 39, tags: ['carb', 'fiber'] },
         { name: '水煮蛋 (1顆)', kcal: 75, protein: 7, carbs: 0.5, fat: 5, cost: 12, tags: ['protein', 'fat'] }
       ]
+    },
+    {
+      id: 'c_711_box_soy',
+      name: '7-11 省時餐・烤雞餐盒＋高纖豆漿',
+      mealType: 'lunch',
+      items: [
+        { name: '7-11 香蒜烤雞鮮蔬餐盒', kcal: 365, protein: 24, carbs: 42, fat: 10, cost: 99, tags: ['protein', 'carb', 'veg'] },
+        { name: '7-11 統一陽光無糖高纖豆漿 (450ml)', kcal: 160, protein: 15.5, carbs: 12, fat: 6, cost: 30, tags: ['protein', 'fiber', 'hydration'] }
+      ]
     }
   ];
 }
@@ -202,12 +298,14 @@ function loadLocalState() {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.profile && parsed.days) {
         ensureCombos(parsed);
+        ensureStorePresets(parsed);
         return parsed;
       }
     }
   } catch (e) {}
   const def = getDefaultData();
   ensureCombos(def);
+  ensureStorePresets(def);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
   return def;
 }
@@ -1253,16 +1351,54 @@ function renderLibrary() {
   }
 
   const listEl = document.getElementById('presetLibraryList');
-  listEl.innerHTML = state.presets.map((p) => `
-    <button class="preset-card" type="button" data-edit-preset="${escHtml(p.id)}">
-      <div class="preset-name">${escHtml(p.name)}</div>
-      <div class="preset-sub num">${p.kcal} kcal｜蛋白 ${p.protein}g</div>
-      <div class="preset-price num">$${p.cost}</div>
-    </button>
-  `).join('');
+  ensureStorePresets(state);
+  const kw = libSearchKw.trim().toLowerCase();
+  const filteredLib = state.presets
+    .filter((p) => {
+      if (kw && !p.name.toLowerCase().includes(kw)) return false;
+      if (!kw) {
+        if (libStoreFilter === 'pinned' && !p.pinned) return false;
+        if (libStoreFilter !== 'all' && libStoreFilter !== 'pinned' && (p.store || 'other') !== libStoreFilter) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
 
-  listEl.querySelectorAll('[data-edit-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => openPresetModal(btn.dataset.editPreset));
+  if (!filteredLib.length) {
+    listEl.innerHTML = `<div class="helper-text" style="grid-column:1/-1;text-align:center;padding:18px 8px;">此通路分類暫無符合品項。</div>`;
+  } else {
+    listEl.innerHTML = filteredLib.map((p) => {
+      const sm = STORE_META[p.store] || STORE_META.other;
+      return `
+        <div class="preset-card" role="button" tabindex="0" data-edit-preset="${escHtml(p.id)}">
+          <div class="preset-card-top">
+            <span class="store-badge ${sm.cls}">${sm.label}</span>
+            <button class="star-btn ${p.pinned ? 'pinned' : ''}" type="button" data-pin-preset="${escHtml(p.id)}" aria-label="釘選常用">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="${p.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            </button>
+          </div>
+          <div class="preset-name">${escHtml(p.name)}</div>
+          <div class="preset-sub num">${p.kcal} kcal｜蛋白 ${p.protein}g</div>
+          <div class="preset-price num">$${p.cost}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  listEl.querySelectorAll('[data-pin-preset]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = state.presets.find((x) => x.id === btn.dataset.pinPreset);
+      if (!target) return;
+      target.pinned = !target.pinned;
+      saveState(true);
+      renderLibrary();
+      showToast(target.pinned ? `已釘選至常用：${target.name}` : `已取消釘選：${target.name}`);
+    });
+  });
+
+  listEl.querySelectorAll('[data-edit-preset]').forEach((card) => {
+    card.addEventListener('click', () => openPresetModal(card.dataset.editPreset));
   });
 }
 
@@ -1334,6 +1470,7 @@ function mergeStates(localSt, remoteSt) {
     if (Array.isArray(remoteSt.combos) && remoteSt.combos.length) merged.combos = remoteSt.combos;
   }
   ensureCombos(merged);
+  ensureStorePresets(merged);
 
   // Per-day epoch timestamp merge so Android & PC never overwrite each other's newer day
   const allDates = new Set([...Object.keys(localSt.days || {}), ...Object.keys(remoteSt.days || {})]);
@@ -1442,6 +1579,7 @@ async function forcePullFromCloud() {
 
     state = remoteData;
     ensureCombos(state);
+    ensureStorePresets(state);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     syncCfg.lastSync = nowTimeHHMM();
     saveSyncCfg();
@@ -1549,22 +1687,31 @@ function renderQuickCombos() {
 function renderQuickPresetGrid() {
   const grid = document.getElementById('quickPresetGrid');
   if (!grid) return;
+  ensureStorePresets(state);
   const kw = quickSearchKw.trim().toLowerCase();
-  const filtered = state.presets.filter((p) => {
-    if (kw && !p.name.toLowerCase().includes(kw)) return false;
-    if (quickFilterTag !== 'all') {
-      const tags = p.tags || [];
-      if (quickFilterTag === 'veg') {
-        if (!tags.includes('veg') && !tags.includes('fiber')) return false;
-      } else if (!tags.includes(quickFilterTag)) {
-        return false;
+  const filtered = state.presets
+    .filter((p) => {
+      if (kw) {
+        // 搜尋時跨通路搜尋，確保不漏找任何好物
+        if (!p.name.toLowerCase().includes(kw)) return false;
+      } else {
+        if (quickStoreFilter === 'pinned' && !p.pinned) return false;
+        if (quickStoreFilter !== 'all' && quickStoreFilter !== 'pinned' && (p.store || 'other') !== quickStoreFilter) return false;
       }
-    }
-    return true;
-  });
+      if (quickFilterTag !== 'all') {
+        const tags = p.tags || [];
+        if (quickFilterTag === 'veg') {
+          if (!tags.includes('veg') && !tags.includes('fiber')) return false;
+        } else if (!tags.includes(quickFilterTag)) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="helper-text" style="grid-column:1/-1;text-align:center;padding:18px 8px;">找不到符合條件的餐點，可切換分類或改用「手動輸入餐點」。</div>`;
+    grid.innerHTML = `<div class="helper-text" style="grid-column:1/-1;text-align:center;padding:18px 8px;">此通路／分類下無符合品項，可點「全部」或改用「手動輸入餐點」。</div>`;
     return;
   }
 
@@ -1573,8 +1720,13 @@ function renderQuickPresetGrid() {
     const sKcal = Math.round((Number(p.kcal) || 0) * mult);
     const sProt = Math.round((Number(p.protein) || 0) * mult * 10) / 10;
     const sCost = Math.round((Number(p.cost) || 0) * mult);
+    const sm = STORE_META[p.store] || STORE_META.other;
     return `
       <button class="preset-card" type="button" data-quick-id="${escHtml(p.id)}">
+        <div class="preset-card-top">
+          <span class="store-badge ${sm.cls}">${sm.label}</span>
+          ${p.pinned ? '<span style="color:#F59E0B;font-size:12px;">★</span>' : ''}
+        </div>
         <div class="preset-name">${escHtml(p.name)}${mult !== 1 ? ` <span style="color:var(--primary);">×${mult}</span>` : ''}</div>
         <div class="preset-sub num">${sKcal} kcal｜蛋白 ${sProt}g</div>
         <div class="preset-price num">$${sCost}</div>
@@ -1661,10 +1813,12 @@ function openMealModal(editMealId = null) {
 
     quickPortionMult = 1;
     quickFilterTag = 'all';
+    quickStoreFilter = 'pinned';
     quickSearchKw = '';
     const searchInp = document.getElementById('quickSearchInput');
     if (searchInp) searchInp.value = '';
     document.querySelectorAll('#portionSwitch button').forEach((b) => b.classList.toggle('active', b.dataset.mult === '1'));
+    document.querySelectorAll('#quickStoreTabs .store-tab').forEach((b) => b.classList.toggle('active', b.dataset.store === 'pinned'));
     document.querySelectorAll('#quickFilterPills .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.filter === 'all'));
 
     setMealModalTab('quick');
@@ -1707,6 +1861,10 @@ function openPresetModal(presetId = null) {
   document.getElementById('presetModalTitle').textContent = existing ? '編輯常用餐點' : '新增常用餐點';
   document.getElementById('editPresetId').value = existing ? existing.id : '';
   document.getElementById('pName').value = existing ? existing.name : '';
+  const pStoreEl = document.getElementById('pStore');
+  if (pStoreEl) pStoreEl.value = existing ? (existing.store || 'other') : 'px';
+  const pPinEl = document.getElementById('pPinned');
+  if (pPinEl) pPinEl.checked = existing ? !!existing.pinned : true;
   document.getElementById('pKcal').value = existing ? existing.kcal : '';
   document.getElementById('pCost').value = existing ? existing.cost : '';
   document.getElementById('pP').value = existing ? existing.protein : '';
@@ -2007,6 +2165,33 @@ function initEvents() {
     });
   });
 
+  // Store tabs in Quick Add & Library
+  document.querySelectorAll('#quickStoreTabs .store-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#quickStoreTabs .store-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      quickStoreFilter = btn.dataset.store || 'pinned';
+      renderQuickPresetGrid();
+    });
+  });
+
+  document.querySelectorAll('#libStoreTabs .store-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#libStoreTabs .store-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      libStoreFilter = btn.dataset.store || 'all';
+      renderLibrary();
+    });
+  });
+
+  const libSearch = document.getElementById('libSearchInput');
+  if (libSearch) {
+    libSearch.addEventListener('input', (e) => {
+      libSearchKw = e.target.value || '';
+      renderLibrary();
+    });
+  }
+
   document.getElementById('quickSearchInput').addEventListener('input', (e) => {
     quickSearchKw = e.target.value || '';
     renderQuickPresetGrid();
@@ -2062,7 +2247,9 @@ function initEvents() {
         carbs: meal.carbs,
         fat: meal.fat,
         cost: meal.cost,
-        tags: [...meal.tags]
+        tags: [...meal.tags],
+        store: inferStore({ name: meal.name }),
+        pinned: true
       });
     }
 
@@ -2111,7 +2298,9 @@ function initEvents() {
       carbs: Number(document.getElementById('pC').value) || 0,
       fat: Number(document.getElementById('pF').value) || 0,
       cost: Number(document.getElementById('pCost').value) || 0,
-      tags: Array.from(document.querySelectorAll('#presetTagGroup .chip-btn.active')).map((b) => b.dataset.tag)
+      tags: Array.from(document.querySelectorAll('#presetTagGroup .chip-btn.active')).map((b) => b.dataset.tag),
+      store: document.getElementById('pStore')?.value || 'other',
+      pinned: !!document.getElementById('pPinned')?.checked
     };
     if (id) {
       const idx = state.presets.findIndex((x) => x.id === id);

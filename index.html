@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
 </head>
@@ -441,7 +441,18 @@
             </h2>
             <button id="btnAddPreset" class="btn-primary" type="button" style="min-height:36px;padding:6px 12px;font-size:12px;">+ 新增常吃</button>
           </div>
-          <p class="helper-text" style="margin:0 0 10px;">點選卡片可修改單價或營養素，記錄三餐時就能 1 秒快點加入。</p>
+          <p class="helper-text" style="margin:0 0 8px;">依通路快速切換（已內建全聯 & 7-11 減脂好物）；點卡片可改價錢，點 ★ 可釘選至常用最上方。</p>
+          <div class="store-tabs" id="libStoreTabs">
+            <button class="store-tab active" type="button" data-store="all">全部</button>
+            <button class="store-tab" type="button" data-store="pinned">⭐ 常用置頂</button>
+            <button class="store-tab" type="button" data-store="home">🏠 自備</button>
+            <button class="store-tab" type="button" data-store="px">🛒 全聯</button>
+            <button class="store-tab" type="button" data-store="711">🏪 7-11</button>
+            <button class="store-tab" type="button" data-store="other">🥗 外食</button>
+          </div>
+          <div style="margin-bottom:8px;">
+            <input id="libSearchInput" class="input-box" type="search" placeholder="🔍 搜尋選單庫（例：毛豆、豆漿、餐盒、雞胸）" style="min-height:38px;font-size:13px;" />
+          </div>
           <div id="presetLibraryList" class="preset-grid"></div>
         </div>
       </section>
@@ -483,7 +494,7 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;">
             <button id="btnForcePull" class="btn-outline" type="button" style="flex:1;font-size:12px;">⬇️ 強制以雲端最新資料覆蓋本機</button>
-            <span class="helper-text num" style="white-space:nowrap;">版本 v3.0</span>
+            <span class="helper-text num" style="white-space:nowrap;">版本 v3.1</span>
           </div>
 
           <div id="qrBox" class="qr-container" style="display:none;">
@@ -654,8 +665,16 @@
             <button type="button" data-mult="2">×2</button>
           </div>
         </div>
+        <div class="store-tabs" id="quickStoreTabs">
+          <button class="store-tab active" type="button" data-store="pinned">⭐ 常用</button>
+          <button class="store-tab" type="button" data-store="home">🏠 自備</button>
+          <button class="store-tab" type="button" data-store="px">🛒 全聯</button>
+          <button class="store-tab" type="button" data-store="711">🏪 7-11</button>
+          <button class="store-tab" type="button" data-store="other">🥗 外食</button>
+          <button class="store-tab" type="button" data-store="all">全部</button>
+        </div>
         <div style="margin-bottom:8px;">
-          <input id="quickSearchInput" class="input-box" type="search" placeholder="🔍 搜尋常用餐點（例：高蛋白、地瓜、雞胸）" style="min-height:38px;font-size:13px;" />
+          <input id="quickSearchInput" class="input-box" type="search" placeholder="🔍 搜尋全部通路餐點（例：高蛋白、毛豆、地瓜、7-11）" style="min-height:38px;font-size:13px;" />
         </div>
         <div class="filter-pills" id="quickFilterPills">
           <button class="chip-btn active" type="button" data-filter="all">全部</button>
@@ -727,6 +746,21 @@
         <label class="field-label" for="pName">品項名稱 *</label>
         <input id="pName" class="input-box" type="text" placeholder="例如：BODY GOALS 抹茶高蛋白 (31g)" />
       </div>
+      <div class="grid-2" style="margin-bottom:10px;align-items:end;">
+        <div class="field-group">
+          <label class="field-label" for="pStore">購買通路</label>
+          <select id="pStore" class="input-box">
+            <option value="home">🏠 自備 / 沖泡</option>
+            <option value="px">🛒 全聯 PX</option>
+            <option value="711">🏪 7-11</option>
+            <option value="other">🥗 外食 / 其他</option>
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text-secondary);padding-bottom:10px;cursor:pointer;">
+          <input id="pPinned" type="checkbox" style="width:18px;height:18px;accent-color:#F59E0B;" />
+          ⭐ 釘選到常用最前
+        </label>
+      </div>
       <div class="grid-2" style="margin-bottom:10px;">
         <div class="field-group">
           <label class="field-label" for="pKcal">熱量 (kcal)</label>
@@ -767,6 +801,6 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=8" defer></script>
+  <script src="./app.js?v=9" defer></script>
 </body>
 </html>
