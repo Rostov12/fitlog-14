@@ -1,0 +1,1405 @@
+'use strict';
+
+const STORAGE_KEY = 'fitlog14_state_v1';
+const SYNC_KEY = 'fitlog14_sync_cfg_v1';
+const DEFAULT_GIST_ID = '468e6b7137ebe99186d1cd414b03a25b';
+const GIST_FILENAME = 'fitlog-data.json';
+
+const MEAL_LABELS = {
+  breakfast: '早餐',
+  lunch: '午餐',
+  dinner: '晚餐',
+  snack: '點心 / 飲品'
+};
+
+const SWEAT_LABELS = {
+  none: { label: '未運動', kcalPerMin: 0 },
+  walk: { label: '散步無汗', kcalPerMin: 3.5 },
+  light: { label: '微汗運動', kcalPerMin: 6.0 },
+  heavy: { label: '爆汗有氧', kcalPerMin: 9.0 },
+  weights: { label: '重訓流汗', kcalPerMin: 7.0 }
+};
+
+function getDefaultData() {
+  return {
+    version: 1,
+    updatedAt: '2026-12-21T18:05:00+08:00',
+    profile: {
+      gender: 'male',
+      age: 40,
+      heightCm: 170,
+      startWeight: 78.9,
+      targetWeight: 75.0,
+      startDate: '2026-12-20',
+      targetDate: '2027-01-03',
+      calorieMin: 1250,
+      calorieTarget: 1450,
+      calorieMax: 1600,
+      proteinTarget: 120,
+      waterTarget: 3000,
+      dailyBudget: 300
+    },
+    presets: [
+      { id: 'p_bg_matcha', name: 'BODY GOALS 抹茶高蛋白 (31g)', kcal: 125, protein: 20, carbs: 6, fat: 2, cost: 40, tags: ['protein'] },
+      { id: 'p_bg_other', name: 'BODY GOALS 高蛋白粉 (31g)', kcal: 120, protein: 20, carbs: 5, fat: 2, cost: 40, tags: ['protein'] },
+      { id: 'p_pea', name: '豌豆蛋白粉 (1匙 約10g)', kcal: 40, protein: 8, carbs: 1, fat: 0.5, cost: 12, tags: ['protein'] },
+      { id: 'p_chicken_spicy', name: '美味堂 輕麻辣沙拉雞胸', kcal: 125, protein: 23, carbs: 3, fat: 2, cost: 59, tags: ['protein'] },
+      { id: 'p_chicken_std', name: '超商 舒肥雞胸肉', kcal: 130, protein: 24, carbs: 2, fat: 2, cost: 59, tags: ['protein'] },
+      { id: 'p_corn', name: '水煮黃玉米 (1根)', kcal: 195, protein: 5, carbs: 38, fat: 2, cost: 30, tags: ['carb', 'fiber'] },
+      { id: 'p_sweetpotato', name: '全聯 烤地瓜 (1條約200g)', kcal: 260, protein: 3, carbs: 58, fat: 1, cost: 39, tags: ['carb', 'fiber'] },
+      { id: 'p_boiledegg', name: '水煮蛋 (1顆)', kcal: 75, protein: 7, carbs: 0.5, fat: 5, cost: 12, tags: ['protein', 'fat'] },
+      { id: 'p_teaegg', name: '超商 茶葉蛋 (1顆)', kcal: 75, protein: 7, carbs: 1, fat: 5, cost: 13, tags: ['protein', 'fat'] },
+      { id: 'p_greens', name: '燙青菜 / 無醬生菜沙拉', kcal: 45, protein: 2, carbs: 7, fat: 0.5, cost: 45, tags: ['veg', 'fiber'] },
+      { id: 'p_nuts', name: '無調味綜合堅果 (10g)', kcal: 62, protein: 2, carbs: 2, fat: 5.5, cost: 15, tags: ['fat'] },
+      { id: 'p_soymilk', name: '無糖豆漿 (400ml)', kcal: 140, protein: 14, carbs: 8, fat: 6, cost: 25, tags: ['protein'] },
+      { id: 'p_blacklemon', name: '黑檸檬水 (1500cc)', kcal: 0, protein: 0, carbs: 0, fat: 0, cost: 10, tags: ['hydration'] },
+      { id: 'p_americano', name: '無糖美式咖啡 (大杯)', kcal: 15, protein: 0, carbs: 2, fat: 0, cost: 45, tags: ['hydration'] }
+    ],
+    days: {
+      '2026-12-20': {
+        date: '2026-12-20',
+        weight: 78.9,
+        bodyFat: null,
+        waterCc: 0,
+        bowelCount: 0,
+        exercise: { level: 'none', minutes: 0, note: '' },
+        meals: [],
+        note: '起始體重基準日',
+        updatedAt: '2026-12-20T09:00:00+08:00'
+      },
+      '2026-12-21': {
+        date: '2026-12-21',
+        weight: null,
+        bodyFat: null,
+        waterCc: 3000,
+        bowelCount: 2,
+        exercise: { level: 'none', minutes: 0, note: '' },
+        meals: [
+          { id: 'm_1221_1', mealType: 'breakfast', time: '07:10', name: 'BODY GOALS 高蛋白粉 (31g)', kcal: 120, protein: 20, carbs: 5, fat: 2, cost: 40, tags: ['protein'] },
+          { id: 'm_1221_2', mealType: 'breakfast', time: '07:10', name: '豌豆蛋白粉 (1匙 約10g)', kcal: 40, protein: 8, carbs: 1, fat: 0.5, cost: 12, tags: ['protein'] },
+          { id: 'm_1221_3', mealType: 'breakfast', time: '08:30', name: '黑檸檬水 (1500cc)', kcal: 0, protein: 0, carbs: 0, fat: 0, cost: 10, tags: ['hydration'] },
+          { id: 'm_1221_4', mealType: 'lunch', time: '11:20', name: 'BODY GOALS 抹茶高蛋白 (31g)', kcal: 125, protein: 20, carbs: 6, fat: 2, cost: 40, tags: ['protein'] },
+          { id: 'm_1221_5', mealType: 'lunch', time: '11:35', name: '美味堂 輕麻辣沙拉雞胸', kcal: 125, protein: 23, carbs: 3, fat: 2, cost: 59, tags: ['protein'] },
+          { id: 'm_1221_6', mealType: 'lunch', time: '11:35', name: '水煮黃玉米 (1根)', kcal: 195, protein: 5, carbs: 38, fat: 2, cost: 30, tags: ['carb', 'fiber'] },
+          { id: 'm_1221_7', mealType: 'dinner', time: '17:10', name: 'BODY GOALS 抹茶高蛋白 (31g)', kcal: 125, protein: 20, carbs: 6, fat: 2, cost: 40, tags: ['protein'] },
+          { id: 'm_1221_8', mealType: 'dinner', time: '17:40', name: '全聯 烤地瓜 (1條約200g)', kcal: 260, protein: 3, carbs: 58, fat: 1, cost: 39, tags: ['carb', 'fiber'] },
+          { id: 'm_1221_9', mealType: 'dinner', time: '17:40', name: '水煮蛋 (1顆)', kcal: 75, protein: 7, carbs: 0.5, fat: 5, cost: 12, tags: ['protein', 'fat'] }
+        ],
+        note: '上午喝1500cc黑檸檬水、排便兩次；下午喝1500cc水',
+        updatedAt: '2026-12-21T18:05:00+08:00'
+      }
+    }
+  };
+}
+
+// ================= Utilities =================
+function toLocalDateStr(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function addDaysStr(dateStr, delta) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  return toLocalDateStr(dt);
+}
+
+function diffDays(dateA, dateB) {
+  const [ya, ma, da] = dateA.split('-').map(Number);
+  const [yb, mb, db] = dateB.split('-').map(Number);
+  const ta = Date.UTC(ya, ma - 1, da);
+  const tb = Date.UTC(yb, mb - 1, db);
+  return Math.round((tb - ta) / 86400000);
+}
+
+function formatShortDate(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const w = ['日', '一', '二', '三', '四', '五', '六'][dt.getDay()];
+  return `${m}/${d} (${w})`;
+}
+
+function nowTimeHHMM() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ================= State & Storage =================
+let state = loadLocalState();
+let syncCfg = loadSyncCfg();
+let currentDate = toLocalDateStr(new Date());
+let activeTab = 'today';
+let chartMode = 'split';
+let charts = { weight: null, bodyFat: null, calCost: null };
+let syncTimer = null;
+let isSyncing = false;
+
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.profile && parsed.days) return parsed;
+    }
+  } catch (e) {}
+  const def = getDefaultData();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+  return def;
+}
+
+function loadSyncCfg() {
+  try {
+    const raw = localStorage.getItem(SYNC_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        gistId: parsed.gistId || DEFAULT_GIST_ID,
+        token: parsed.token || '',
+        lastSync: parsed.lastSync || ''
+      };
+    }
+  } catch (e) {}
+  return { gistId: DEFAULT_GIST_ID, token: '', lastSync: '' };
+}
+
+function saveSyncCfg() {
+  localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+}
+
+function ensureDay(dateStr) {
+  if (!state.days[dateStr]) {
+    state.days[dateStr] = {
+      date: dateStr,
+      weight: null,
+      bodyFat: null,
+      waterCc: 0,
+      bowelCount: 0,
+      exercise: { level: 'none', minutes: 0, note: '' },
+      meals: [],
+      note: '',
+      updatedAt: new Date().toISOString()
+    };
+  }
+  const day = state.days[dateStr];
+  if (!day.exercise) day.exercise = { level: 'none', minutes: 0, note: '' };
+  if (!Array.isArray(day.meals)) day.meals = [];
+  return day;
+}
+
+function saveState(triggerCloud = true) {
+  state.updatedAt = new Date().toISOString();
+  if (state.days[currentDate]) {
+    state.days[currentDate].updatedAt = state.updatedAt;
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (triggerCloud && syncCfg.token && syncCfg.gistId) {
+    scheduleCloudPush();
+  }
+}
+
+// ================= Calculations =================
+function calcBmrTdee(weightKg) {
+  const p = state.profile;
+  const w = weightKg || p.startWeight || 78.9;
+  const h = p.heightCm || 170;
+  const age = p.age || 40;
+  const bmr = Math.round(10 * w + 6.25 * h - 5 * age + (p.gender === 'female' ? -161 : 5));
+  const tdee = Math.round(bmr * 1.35);
+  return { bmr, tdee };
+}
+
+function getLatestWeightInfo() {
+  const dates = Object.keys(state.days).sort();
+  let latestW = state.profile.startWeight;
+  let latestDate = state.profile.startDate;
+  let latestBf = null;
+  for (const d of dates) {
+    const rec = state.days[d];
+    if (rec.weight !== null && rec.weight !== '' && !isNaN(Number(rec.weight))) {
+      latestW = Number(rec.weight);
+      latestDate = d;
+    }
+    if (rec.bodyFat !== null && rec.bodyFat !== '' && !isNaN(Number(rec.bodyFat))) {
+      latestBf = Number(rec.bodyFat);
+    }
+  }
+  return { latestW, latestDate, latestBf };
+}
+
+function getIdealWeightForDate(dateStr) {
+  const p = state.profile;
+  const totalDays = Math.max(1, diffDays(p.startDate, p.targetDate));
+  const elapsed = diffDays(p.startDate, dateStr);
+  const clamped = Math.max(0, Math.min(totalDays, elapsed));
+  return Number((p.startWeight + ((p.targetWeight - p.startWeight) * clamped) / totalDays).toFixed(1));
+}
+
+function calcDayTotals(day) {
+  let kcal = 0, protein = 0, carbs = 0, fat = 0, cost = 0;
+  const tags = new Set();
+  for (const m of day.meals || []) {
+    kcal += Number(m.kcal) || 0;
+    protein += Number(m.protein) || 0;
+    carbs += Number(m.carbs) || 0;
+    fat += Number(m.fat) || 0;
+    cost += Number(m.cost) || 0;
+    (m.tags || []).forEach((t) => tags.add(t));
+  }
+  const exInfo = SWEAT_LABELS[day.exercise?.level || 'none'] || SWEAT_LABELS.none;
+  const exKcal = Math.round((Number(day.exercise?.minutes) || 0) * exInfo.kcalPerMin);
+  return {
+    kcal: Math.round(kcal),
+    protein: Math.round(protein * 10) / 10,
+    carbs: Math.round(carbs * 10) / 10,
+    fat: Math.round(fat * 10) / 10,
+    cost: Math.round(cost),
+    exKcal,
+    tags
+  };
+}
+
+// ================= Render: Today Tab =================
+function renderToday() {
+  const p = state.profile;
+  const day = ensureDay(currentDate);
+  const totals = calcDayTotals(day);
+  const { latestW } = getLatestWeightInfo();
+  const { bmr, tdee } = calcBmrTdee(latestW);
+
+  // Header & Date Bar
+  document.getElementById('headerGoalSub').textContent = `${p.startWeight} ➔ ${p.targetWeight} kg｜${p.targetDate.slice(5).replace('-', '/')} 目標`;
+  document.getElementById('dateDisplayLabel').textContent = formatShortDate(currentDate);
+  document.getElementById('datePickerInput').value = currentDate;
+
+  const daysLeft = diffDays(currentDate, p.targetDate);
+  document.getElementById('countdownBadge').textContent = daysLeft > 0 ? `距目標倒數 ${daysLeft} 天` : (daysLeft === 0 ? '今天是目標驗收日！' : `目標期後第 ${Math.abs(daysLeft)} 天`);
+
+  // Hero Card
+  document.getElementById('heroTargetW').textContent = p.targetWeight.toFixed(1);
+  document.getElementById('heroLatestW').textContent = latestW.toFixed(1);
+  const remaining = Math.max(0, latestW - p.targetWeight);
+  document.getElementById('heroRemainingChip').textContent = remaining <= 0.05 ? '已達標！' : `距目標 ${remaining.toFixed(1)} kg`;
+
+  const totalLossGoal = Math.max(0.1, p.startWeight - p.targetWeight);
+  const achievedLoss = Math.max(0, p.startWeight - latestW);
+  const pctGoal = Math.min(100, Math.max(4, Math.round((achievedLoss / totalLossGoal) * 100)));
+  document.getElementById('heroProgressFill').style.width = `${pctGoal}%`;
+
+  const bmi = (latestW / Math.pow(p.heightCm / 100, 2)).toFixed(1);
+  const idealToday = getIdealWeightForDate(currentDate);
+  document.getElementById('heroBmiText').textContent = `BMI ${bmi}｜BMR ${bmr.toLocaleString()} kcal`;
+  document.getElementById('heroPaceText').textContent = `今日理想配速 ${idealToday.toFixed(1)} kg`;
+
+  // Weight & Body Fat Inputs
+  const wInput = document.getElementById('inputWeight');
+  const bfInput = document.getElementById('inputBodyFat');
+  if (document.activeElement !== wInput) wInput.value = day.weight !== null && day.weight !== '' ? day.weight : '';
+  if (document.activeElement !== bfInput) bfInput.value = day.bodyFat !== null && day.bodyFat !== '' ? day.bodyFat : '';
+
+  const deltaPill = document.getElementById('weightDeltaPill');
+  if (day.weight !== null && day.weight !== '') {
+    const diffStart = Number(day.weight) - p.startWeight;
+    const sign = diffStart > 0 ? '+' : '';
+    deltaPill.textContent = `較起始 ${sign}${diffStart.toFixed(1)} kg`;
+    deltaPill.className = `pill num ${diffStart <= 0 ? '' : 'warn'}`;
+  } else {
+    deltaPill.textContent = `起始 ${p.startWeight} kg`;
+    deltaPill.className = 'pill num';
+  }
+
+  // Nutrition Progress
+  document.getElementById('todayCostPill').textContent = `餐費 $${totals.cost}`;
+  document.getElementById('lblCalRange').textContent = `${p.calorieMin}-${p.calorieMax}`;
+  document.getElementById('valCalories').textContent = `${totals.kcal.toLocaleString()} kcal`;
+
+  const calPct = Math.min(100, Math.round((totals.kcal / p.calorieMax) * 100));
+  const barCal = document.getElementById('barCalories');
+  barCal.style.width = `${calPct}%`;
+  barCal.className = 'bar-fill ' + (totals.kcal > p.calorieMax ? 'danger' : (totals.kcal > 0 && totals.kcal < p.calorieMin ? 'warn' : ''));
+
+  document.getElementById('valProtein').textContent = `${totals.protein} / ${p.proteinTarget} g`;
+  const pPct = Math.min(100, Math.round((totals.protein / p.proteinTarget) * 100));
+  document.getElementById('barProtein').style.width = `${pPct}%`;
+
+  const waterCc = Number(day.waterCc) || 0;
+  document.getElementById('valWater').textContent = `${waterCc.toLocaleString()} / ${p.waterTarget.toLocaleString()} cc`;
+  const wPct = Math.min(100, Math.round((waterCc / p.waterTarget) * 100));
+  document.getElementById('barWater').style.width = `${wPct}%`;
+
+  const deficit = Math.max(0, tdee + totals.exKcal - totals.kcal);
+  document.getElementById('miniP').textContent = `${totals.protein}g`;
+  document.getElementById('miniC').textContent = `${totals.carbs}g`;
+  document.getElementById('miniF').textContent = `${totals.fat}g`;
+  document.getElementById('miniDeficit').textContent = totals.kcal > 0 ? `-${deficit}` : '--';
+
+  // Smart Coach Tips
+  const tips = [];
+  if (totals.kcal > 0 && totals.kcal < p.calorieMin) {
+    tips.push({ cls: 'warn', text: `今日熱量 ${totals.kcal} kcal 低於安全下限 (${p.calorieMin})，可適量補蔬菜與好油避免代謝下降。` });
+  } else if (totals.kcal >= p.calorieMin && totals.kcal <= p.calorieMax) {
+    tips.push({ cls: 'good', text: `熱量落在黃金減脂區（${p.calorieMin}–${p.calorieMax} kcal），預估今日赤字約 ${deficit} kcal！` });
+  } else if (totals.kcal > p.calorieMax) {
+    tips.push({ cls: 'warn', text: `今日熱量超出 ${totals.kcal - p.calorieMax} kcal，建議搭配 30 分鐘微汗快走平衡。` });
+  }
+
+  if (totals.protein >= p.proteinTarget) {
+    tips.push({ cls: 'good', text: `蛋白質已達 ${totals.protein}g，保肌力滿分！` });
+  } else if (totals.kcal > 0) {
+    tips.push({ cls: 'info', text: `蛋白質距目標還差 ${Math.max(0, Math.round(p.proteinTarget - totals.protein))}g（約半包高蛋白或 1 顆水煮蛋＋豆漿）。` });
+  }
+
+  if (totals.kcal > 0 && !totals.tags.has('veg')) {
+    tips.push({ cls: 'warn', text: '今日尚未記錄深色蔬菜，建議午或晚餐補一份燙青菜／生菜沙拉助消化。' });
+  }
+  if (totals.kcal > 0 && totals.fat < 20) {
+    tips.push({ cls: 'info', text: `今日脂肪僅 ${totals.fat}g 偏低，可補充 10g 無調味堅果或水煮蛋維持荷爾蒙與排便順暢。` });
+  }
+  if (waterCc >= p.waterTarget) {
+    tips.push({ cls: 'good', text: `飲水 ${waterCc.toLocaleString()} cc 達標，有助消除水腫與加速代謝！` });
+  }
+
+  document.getElementById('coachTipsList').innerHTML = tips
+    .slice(0, 3)
+    .map((t) => `<div class="coach-tip ${t.cls}"><span>${escHtml(t.text)}</span></div>`)
+    .join('');
+
+  // Sweat Exercise & Bowel
+  const exLevel = day.exercise?.level || 'none';
+  document.querySelectorAll('#sweatLevelGroup .chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.sweat === exLevel);
+  });
+  const exLabel = SWEAT_LABELS[exLevel]?.label || '未運動';
+  const exMin = Number(day.exercise?.minutes) || 0;
+  document.getElementById('sweatStatusPill').textContent = exLevel === 'none' ? '未運動' : `${exLabel}${exMin > 0 ? ` ${exMin}分` : ''}`;
+
+  const exMinInput = document.getElementById('inputExMin');
+  const exNoteInput = document.getElementById('inputExNote');
+  if (document.activeElement !== exMinInput) exMinInput.value = exMin || '';
+  if (document.activeElement !== exNoteInput) exNoteInput.value = day.exercise?.note || day.note || '';
+
+  document.getElementById('valBowelCount').textContent = `${Number(day.bowelCount) || 0} 次`;
+
+  // Meals List
+  renderMealsList(day);
+}
+
+function renderMealsList(day) {
+  const container = document.getElementById('mealsContainer');
+  const order = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const grouped = { breakfast: [], lunch: [], dinner: [], snack: [] };
+  for (const m of day.meals || []) {
+    const k = grouped[m.mealType] ? m.mealType : 'snack';
+    grouped[k].push(m);
+  }
+
+  container.innerHTML = order.map((type) => {
+    const items = grouped[type];
+    const sumKcal = Math.round(items.reduce((s, x) => s + (Number(x.kcal) || 0), 0));
+    const sumCost = Math.round(items.reduce((s, x) => s + (Number(x.cost) || 0), 0));
+
+    const bodyHtml = items.length === 0
+      ? `<div class="empty-meal-hint">尚未記錄${MEAL_LABELS[type]}</div>`
+      : items.map((m) => `
+          <div class="meal-item">
+            <div class="meal-item-info">
+              <div class="meal-item-name">${m.time ? `<span class="num" style="color:var(--primary);margin-right:6px;">${escHtml(m.time)}</span>` : ''}${escHtml(m.name)}</div>
+              <div class="meal-item-meta num">${Math.round(m.kcal || 0)} kcal｜蛋白 ${m.protein || 0}g｜碳水 ${m.carbs || 0}g｜脂 ${m.fat || 0}g</div>
+            </div>
+            <div class="meal-item-right">
+              <span class="meal-cost-tag num">$${Math.round(m.cost || 0)}</span>
+              <button class="del-btn" type="button" data-del-meal="${escHtml(m.id)}" aria-label="刪除此餐點">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+    return `
+      <div class="meal-group">
+        <div class="meal-group-head">
+          <span class="meal-group-title">${MEAL_LABELS[type]}</span>
+          <span class="meal-group-sum num">${sumKcal} kcal｜$${sumCost}</span>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('[data-del-meal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.delMeal;
+      const d = ensureDay(currentDate);
+      d.meals = d.meals.filter((m) => m.id !== id);
+      saveState(true);
+      renderToday();
+      showToast('已刪除餐點紀錄');
+    });
+  });
+}
+
+// ================= Render: Trends & Charts =================
+function buildDateRange() {
+  const p = state.profile;
+  const existing = Object.keys(state.days).sort();
+  let start = p.startDate;
+  let end = p.targetDate;
+  if (existing.length) {
+    if (existing[0] < start) start = existing[0];
+    if (existing[existing.length - 1] > end) end = existing[existing.length - 1];
+  }
+  const list = [];
+  let cur = start;
+  let guard = 0;
+  while (cur <= end && guard < 90) {
+    list.push(cur);
+    cur = addDaysStr(cur, 1);
+    guard++;
+  }
+  return list;
+}
+
+function renderTrends() {
+  const dates = buildDateRange();
+  const labels = dates.map((d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`);
+  const actualWeights = dates.map((d) => {
+    const v = state.days[d]?.weight;
+    return v !== null && v !== undefined && v !== '' ? Number(v) : null;
+  });
+  const idealWeights = dates.map((d) => getIdealWeightForDate(d));
+  const bodyFats = dates.map((d) => {
+    const v = state.days[d]?.bodyFat;
+    return v !== null && v !== undefined && v !== '' ? Number(v) : null;
+  });
+
+  const { latestBf } = getLatestWeightInfo();
+  document.getElementById('latestBfPill').textContent = latestBf !== null ? `最新 ${latestBf.toFixed(1)}%` : '尚無體脂紀錄';
+  document.getElementById('bodyFatChartCard').style.display = chartMode === 'dual' ? 'none' : 'block';
+
+  if (typeof Chart !== 'undefined') {
+    // 1. Weight (or Dual Axis) Chart
+    if (charts.weight) charts.weight.destroy();
+    const wDatasets = [
+      {
+        label: '實際體重 (kg)',
+        data: actualWeights,
+        borderColor: '#059669',
+        backgroundColor: 'rgba(5, 150, 105, 0.14)',
+        borderWidth: 3,
+        pointRadius: 5,
+        pointBackgroundColor: '#FFFFFF',
+        pointBorderColor: '#059669',
+        pointBorderWidth: 2.5,
+        tension: 0.25,
+        spanGaps: true,
+        fill: true,
+        yAxisID: 'y'
+      },
+      {
+        label: '理想配速線 (kg)',
+        data: idealWeights,
+        borderColor: '#94A3B8',
+        borderWidth: 2,
+        borderDash: [6, 5],
+        pointRadius: 0,
+        tension: 0,
+        fill: false,
+        yAxisID: 'y'
+      }
+    ];
+
+    const wScales = {
+      x: { grid: { display: false }, ticks: { color: '#64748B', maxRotation: 0 } },
+      y: {
+        position: 'left',
+        grid: { color: '#E2E8F0' },
+        ticks: { color: '#059669', callback: (v) => `${v}kg` },
+        suggestedMin: Math.floor(state.profile.targetWeight - 1),
+        suggestedMax: Math.ceil(state.profile.startWeight + 1)
+      }
+    };
+
+    if (chartMode === 'dual') {
+      wDatasets.push({
+        label: '體脂率 (%)',
+        data: bodyFats,
+        borderColor: '#4F46E5',
+        backgroundColor: 'rgba(79, 70, 229, 0.1)',
+        borderWidth: 2.5,
+        borderDash: [3, 3],
+        pointRadius: 4,
+        pointBackgroundColor: '#FFFFFF',
+        pointBorderColor: '#4F46E5',
+        tension: 0.25,
+        spanGaps: true,
+        yAxisID: 'y1'
+      });
+      wScales.y1 = {
+        position: 'right',
+        grid: { drawOnChartArea: false },
+        ticks: { color: '#4F46E5', callback: (v) => `${v}%` }
+      };
+    }
+
+    charts.weight = new Chart(document.getElementById('weightChart'), {
+      type: 'line',
+      data: { labels, datasets: wDatasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, color: '#334155', font: { size: 12, weight: '600' } } }
+        },
+        scales: wScales
+      }
+    });
+
+    // 2. Separate Body Fat Chart
+    if (chartMode === 'split') {
+      if (charts.bodyFat) charts.bodyFat.destroy();
+      charts.bodyFat = new Chart(document.getElementById('bodyFatChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: '體脂率 (%)',
+            data: bodyFats,
+            borderColor: '#4F46E5',
+            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+            borderWidth: 2.8,
+            pointRadius: 5,
+            pointBackgroundColor: '#FFFFFF',
+            pointBorderColor: '#4F46E5',
+            pointBorderWidth: 2,
+            tension: 0.25,
+            spanGaps: true,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#64748B' } },
+            y: { grid: { color: '#E2E8F0' }, ticks: { color: '#4F46E5', callback: (v) => `${v}%` } }
+          }
+        }
+      });
+    }
+
+    // 3. Calories & Cost Chart (only logged days)
+    const loggedDates = Object.keys(state.days).sort().slice(-14);
+    const ccLabels = loggedDates.map((d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`);
+    const cals = loggedDates.map((d) => calcDayTotals(state.days[d]).kcal);
+    const costs = loggedDates.map((d) => calcDayTotals(state.days[d]).cost);
+
+    if (charts.calCost) charts.calCost.destroy();
+    charts.calCost = new Chart(document.getElementById('calCostChart'), {
+      type: 'bar',
+      data: {
+        labels: ccLabels,
+        datasets: [
+          {
+            label: '熱量 (kcal)',
+            data: cals,
+            backgroundColor: 'rgba(5, 150, 105, 0.72)',
+            borderRadius: 6,
+            yAxisID: 'y'
+          },
+          {
+            label: '餐費 ($)',
+            data: costs,
+            type: 'line',
+            borderColor: '#D97706',
+            backgroundColor: '#D97706',
+            borderWidth: 2.5,
+            pointRadius: 4,
+            tension: 0.2,
+            yAxisID: 'y1'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, color: '#334155', font: { size: 12, weight: '600' } } }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: { position: 'left', grid: { color: '#E2E8F0' }, ticks: { color: '#059669' } },
+          y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#D97706', callback: (v) => `$${v}` } }
+        }
+      }
+    });
+  }
+
+  // History Table
+  const tbody = document.getElementById('historyTableBody');
+  const sortedDesc = Object.keys(state.days).sort().reverse();
+  tbody.innerHTML = sortedDesc.map((d) => {
+    const rec = state.days[d];
+    const t = calcDayTotals(rec);
+    const exLbl = SWEAT_LABELS[rec.exercise?.level || 'none']?.label || '未運動';
+    return `
+      <tr data-jump-date="${d}">
+        <td><strong>${formatShortDate(d)}</strong></td>
+        <td>${rec.weight !== null && rec.weight !== '' ? `${Number(rec.weight).toFixed(1)}kg` : '--'}</td>
+        <td>${rec.bodyFat !== null && rec.bodyFat !== '' ? `${Number(rec.bodyFat).toFixed(1)}%` : '--'}</td>
+        <td>${t.kcal || '--'}</td>
+        <td>${t.protein ? `${t.protein}g` : '--'}</td>
+        <td>${rec.waterCc ? `${rec.waterCc}cc` : '--'}</td>
+        <td>${rec.bowelCount || 0}次</td>
+        <td>${exLbl}</td>
+        <td style="color:#B45309;font-weight:700;">$${t.cost}</td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('tr[data-jump-date]').forEach((tr) => {
+    tr.addEventListener('click', () => {
+      currentDate = tr.dataset.jumpDate;
+      switchTab('today');
+    });
+  });
+}
+
+// ================= Render: Library & Cost =================
+function renderLibrary() {
+  const days = Object.values(state.days);
+  let totalCost = 0;
+  let costDays = 0;
+  const itemSpend = {};
+
+  for (const d of days) {
+    const t = calcDayTotals(d);
+    if (t.cost > 0) {
+      totalCost += t.cost;
+      costDays++;
+    }
+    for (const m of d.meals || []) {
+      const k = m.name || '未命名';
+      itemSpend[k] = (itemSpend[k] || 0) + (Number(m.cost) || 0);
+    }
+  }
+
+  document.getElementById('budgetBadge').textContent = `日預算 $${state.profile.dailyBudget}`;
+  document.getElementById('statTotalCost').textContent = `$${Math.round(totalCost).toLocaleString()}`;
+  document.getElementById('statAvgCost').textContent = `$${costDays ? Math.round(totalCost / costDays) : 0}`;
+  document.getElementById('statLoggedDays').textContent = `${costDays} 天`;
+
+  const topItems = Object.entries(itemSpend).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  document.getElementById('topCostList').innerHTML = topItems.length
+    ? `<div class="field-label" style="margin-bottom:6px;">主要餐費花費排行</div>` +
+      topItems.map(([name, val]) => `
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1F5F9;font-size:13px;">
+          <span>${escHtml(name)}</span>
+          <strong class="num" style="color:#B45309;">$${Math.round(val)}</strong>
+        </div>
+      `).join('')
+    : '';
+
+  const listEl = document.getElementById('presetLibraryList');
+  listEl.innerHTML = state.presets.map((p) => `
+    <button class="preset-card" type="button" data-edit-preset="${escHtml(p.id)}">
+      <div class="preset-name">${escHtml(p.name)}</div>
+      <div class="preset-sub num">${p.kcal} kcal｜蛋白 ${p.protein}g</div>
+      <div class="preset-price num">$${p.cost}</div>
+    </button>
+  `).join('');
+
+  listEl.querySelectorAll('[data-edit-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => openPresetModal(btn.dataset.editPreset));
+  });
+}
+
+// ================= Render: Settings =================
+function renderSettings() {
+  const p = state.profile;
+  document.getElementById('inputGistId').value = syncCfg.gistId || DEFAULT_GIST_ID;
+  document.getElementById('inputGhToken').value = syncCfg.token || '';
+
+  document.getElementById('profHeight').value = p.heightCm;
+  document.getElementById('profAge').value = p.age;
+  document.getElementById('profStartW').value = p.startWeight;
+  document.getElementById('profTargetW').value = p.targetWeight;
+  document.getElementById('profStartDate').value = p.startDate;
+  document.getElementById('profTargetDate').value = p.targetDate;
+  document.getElementById('profProtein').value = p.proteinTarget;
+  document.getElementById('profWater').value = p.waterTarget;
+  document.getElementById('profCalMin').value = p.calorieMin;
+  document.getElementById('profBudget').value = p.dailyBudget;
+  updateSyncUiStatus();
+}
+
+// ================= Cloud Sync (GitHub Private Gist) =================
+function updateSyncUiStatus(mode = null, customText = null) {
+  const pill = document.getElementById('btnSyncPill');
+  const pillText = document.getElementById('syncPillText');
+  const tag = document.getElementById('syncStatusTag');
+  pill.classList.remove('synced', 'syncing', 'error');
+
+  if (mode === 'syncing') {
+    pill.classList.add('syncing');
+    pillText.textContent = '同步中...';
+    if (tag) tag.textContent = '同步中...';
+    return;
+  }
+  if (mode === 'error') {
+    pill.classList.add('error');
+    pillText.textContent = customText || '同步失敗';
+    if (tag) tag.textContent = customText || '同步失敗';
+    return;
+  }
+  if (syncCfg.token && syncCfg.gistId) {
+    pill.classList.add('synced');
+    const t = syncCfg.lastSync ? `已同步 ${syncCfg.lastSync}` : '雲端已連線';
+    pillText.textContent = t;
+    if (tag) tag.textContent = t;
+  } else {
+    pillText.textContent = '設定雲端同步';
+    if (tag) tag.textContent = '本機模式（未綁定）';
+  }
+}
+
+function mergeStates(localSt, remoteSt) {
+  if (!remoteSt || !remoteSt.days) return localSt;
+  const merged = JSON.parse(JSON.stringify(localSt));
+
+  // Merge profile & presets by newer root updatedAt
+  if ((remoteSt.updatedAt || '') > (localSt.updatedAt || '')) {
+    if (remoteSt.profile) merged.profile = { ...merged.profile, ...remoteSt.profile };
+    if (Array.isArray(remoteSt.presets) && remoteSt.presets.length) merged.presets = remoteSt.presets;
+  }
+
+  // Per-day timestamp merge so Android & PC never overwrite each other's newer day
+  const allDates = new Set([...Object.keys(localSt.days || {}), ...Object.keys(remoteSt.days || {})]);
+  for (const d of allDates) {
+    const lDay = localSt.days?.[d];
+    const rDay = remoteSt.days?.[d];
+    if (!lDay) {
+      merged.days[d] = rDay;
+    } else if (!rDay) {
+      merged.days[d] = lDay;
+    } else {
+      merged.days[d] = (rDay.updatedAt || '') > (lDay.updatedAt || '') ? rDay : lDay;
+    }
+  }
+  merged.updatedAt = new Date().toISOString();
+  return merged;
+}
+
+async function syncBidirectional(silent = false) {
+  if (!syncCfg.token || !syncCfg.gistId) {
+    if (!silent) {
+      switchTab('settings');
+      showToast('請先在「同步設定」貼上 GitHub 金鑰');
+    }
+    return;
+  }
+  if (isSyncing) return;
+  isSyncing = true;
+  updateSyncUiStatus('syncing');
+
+  try {
+    const headers = {
+      Authorization: `token ${syncCfg.token.trim()}`,
+      Accept: 'application/vnd.github+json'
+    };
+
+    // 1. Pull remote Gist
+    const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, {
+      headers,
+      cache: 'no-store'
+    });
+    if (!getRes.ok) throw new Error(`HTTP ${getRes.status}`);
+    const gist = await getRes.json();
+    const remoteFile = gist.files?.[GIST_FILENAME];
+    let remoteData = null;
+    if (remoteFile && remoteFile.content) {
+      try {
+        remoteData = JSON.parse(remoteFile.content);
+      } catch (e) {}
+    }
+
+    // 2. Smart merge
+    state = mergeStates(state, remoteData);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    // 3. Push merged state back to Gist
+    const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        files: {
+          [GIST_FILENAME]: {
+            content: JSON.stringify(state, null, 2)
+          }
+        }
+      })
+    });
+    if (!patchRes.ok) throw new Error(`寫入失敗 HTTP ${patchRes.status}`);
+
+    syncCfg.lastSync = nowTimeHHMM();
+    saveSyncCfg();
+    updateSyncUiStatus('synced');
+    renderActiveTab();
+    if (!silent) showToast('雲端雙向同步完成！');
+  } catch (err) {
+    console.error('Sync error:', err);
+    updateSyncUiStatus('error', '同步失敗');
+    if (!silent) showToast(`雲端同步失敗：${err.message}`);
+  } finally {
+    isSyncing = false;
+  }
+}
+
+function scheduleCloudPush() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncBidirectional(true), 1600);
+}
+
+function checkPairingHash() {
+  try {
+    const hash = window.location.hash || '';
+    if (hash.startsWith('#sync=')) {
+      const payload = atob(decodeURIComponent(hash.slice(6)));
+      const sep = payload.indexOf('|');
+      if (sep > 0) {
+        const gistId = payload.slice(0, sep).trim();
+        const token = payload.slice(sep + 1).trim();
+        if (gistId && token) {
+          syncCfg.gistId = gistId;
+          syncCfg.token = token;
+          saveSyncCfg();
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          showToast('手機配對成功！正在自動同步雲端資料...');
+          setTimeout(() => syncBidirectional(false), 300);
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+// ================= Modals =================
+function openMealModal() {
+  const modal = document.getElementById('mealModal');
+  const h = new Date().getHours();
+  const autoType = h < 10 ? 'breakfast' : (h < 15 ? 'lunch' : (h < 21 ? 'dinner' : 'snack'));
+  document.getElementById('mealTypeSelect').value = autoType;
+  document.getElementById('mealTimeInput').value = nowTimeHHMM();
+
+  // Render quick presets
+  const grid = document.getElementById('quickPresetGrid');
+  grid.innerHTML = state.presets.map((p) => `
+    <button class="preset-card" type="button" data-quick-id="${escHtml(p.id)}">
+      <div class="preset-name">${escHtml(p.name)}</div>
+      <div class="preset-sub num">${p.kcal} kcal｜蛋白 ${p.protein}g</div>
+      <div class="preset-price num">$${p.cost}</div>
+    </button>
+  `).join('');
+
+  grid.querySelectorAll('[data-quick-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const preset = state.presets.find((x) => x.id === btn.dataset.quickId);
+      if (!preset) return;
+      const day = ensureDay(currentDate);
+      const mealType = document.getElementById('mealTypeSelect').value;
+      const time = document.getElementById('mealTimeInput').value || nowTimeHHMM();
+      day.meals.push({
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        mealType,
+        time,
+        name: preset.name,
+        kcal: preset.kcal,
+        protein: preset.protein,
+        carbs: preset.carbs,
+        fat: preset.fat,
+        cost: preset.cost,
+        tags: [...(preset.tags || [])]
+      });
+      // If black lemon water 1500cc selected, auto bump water
+      if (preset.name.includes('1500cc')) {
+        day.waterCc = (Number(day.waterCc) || 0) + 1500;
+      }
+      saveState(true);
+      renderToday();
+      closeMealModal();
+      showToast(`已加入：${preset.name}`);
+    });
+  });
+
+  modal.classList.add('open');
+}
+
+function closeMealModal() {
+  document.getElementById('mealModal').classList.remove('open');
+}
+
+function openPresetModal(presetId = null) {
+  const modal = document.getElementById('presetModal');
+  const existing = presetId ? state.presets.find((x) => x.id === presetId) : null;
+  document.getElementById('presetModalTitle').textContent = existing ? '編輯常用餐點' : '新增常用餐點';
+  document.getElementById('editPresetId').value = existing ? existing.id : '';
+  document.getElementById('pName').value = existing ? existing.name : '';
+  document.getElementById('pKcal').value = existing ? existing.kcal : '';
+  document.getElementById('pCost').value = existing ? existing.cost : '';
+  document.getElementById('pP').value = existing ? existing.protein : '';
+  document.getElementById('pC').value = existing ? existing.carbs : '';
+  document.getElementById('pF').value = existing ? existing.fat : '';
+  document.getElementById('btnDeletePreset').style.display = existing ? 'inline-flex' : 'none';
+
+  const tags = new Set(existing?.tags || []);
+  document.querySelectorAll('#presetTagGroup .chip-btn').forEach((b) => {
+    b.classList.toggle('active', tags.has(b.dataset.tag));
+  });
+  modal.classList.add('open');
+}
+
+function closePresetModal() {
+  document.getElementById('presetModal').classList.remove('open');
+}
+
+// ================= Export & Copy Report =================
+function copyTodayReport() {
+  const day = ensureDay(currentDate);
+  const t = calcDayTotals(day);
+  const p = state.profile;
+  const exLbl = SWEAT_LABELS[day.exercise?.level || 'none']?.label || '未運動';
+  const mealLines = (day.meals || []).map((m) => `• [${MEAL_LABELS[m.mealType] || ''} ${m.time || ''}] ${m.name}（${m.kcal} kcal / 蛋白${m.protein}g / $${m.cost}）`).join('\n');
+
+  const report = [
+    `【FitLog 14 減脂戰報｜${currentDate}】`,
+    `體重：${day.weight ?? '--'} kg（目標 ${p.targetWeight} kg）｜體脂：${day.bodyFat ?? '--'}%`,
+    `總熱量：${t.kcal} kcal｜蛋白質：${t.protein}/${p.proteinTarget}g｜碳水：${t.carbs}g｜脂肪：${t.fat}g`,
+    `飲水：${day.waterCc || 0}/${p.waterTarget} cc｜排便：${day.bowelCount || 0} 次｜運動：${exLbl}${day.exercise?.minutes ? ` ${day.exercise.minutes}分鐘` : ''}`,
+    `今日餐費：NT$ ${t.cost}`,
+    '--- 餐點明細 ---',
+    mealLines || '（尚未記錄）'
+  ].join('\n');
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(report).then(() => showToast('已複製今日完整戰報！'));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = report;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('已複製今日完整戰報！');
+  }
+}
+
+function exportCsv() {
+  const rows = [['日期', '體重(kg)', '體脂(%)', '熱量(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '飲水(cc)', '排便(次)', '出汗運動', '運動分鐘', '餐費(元)', '餐點摘要']];
+  for (const d of Object.keys(state.days).sort()) {
+    const rec = state.days[d];
+    const t = calcDayTotals(rec);
+    const mealSummary = (rec.meals || []).map((m) => m.name).join(' / ');
+    rows.push([
+      d,
+      rec.weight ?? '',
+      rec.bodyFat ?? '',
+      t.kcal,
+      t.protein,
+      t.carbs,
+      t.fat,
+      rec.waterCc || 0,
+      rec.bowelCount || 0,
+      SWEAT_LABELS[rec.exercise?.level || 'none']?.label || '未運動',
+      rec.exercise?.minutes || 0,
+      t.cost,
+      `"${mealSummary.replace(/"/g, '""')}"`
+    ]);
+  }
+  const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
+  downloadBlob(csv, `FitLog14_${toLocalDateStr()}.csv`, 'text/csv;charset=utf-8');
+  showToast('已匯出 Excel (CSV) 報表');
+}
+
+function downloadBlob(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ================= Navigation & Event Wiring =================
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-panel').forEach((sec) => {
+    sec.classList.toggle('active', sec.id === `tab-${tab}`);
+  });
+  document.querySelectorAll('.bottom-nav .nav-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  document.getElementById('dateBarWrap').style.display = tab === 'today' ? 'flex' : 'none';
+  renderActiveTab();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function renderActiveTab() {
+  if (activeTab === 'today') renderToday();
+  else if (activeTab === 'trends') renderTrends();
+  else if (activeTab === 'library') renderLibrary();
+  else if (activeTab === 'settings') renderSettings();
+}
+
+function initEvents() {
+  // Bottom Nav
+  document.querySelectorAll('.bottom-nav .nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Top Sync Pill
+  document.getElementById('btnSyncPill').addEventListener('click', () => {
+    if (syncCfg.token && syncCfg.gistId) syncBidirectional(false);
+    else switchTab('settings');
+  });
+
+  // Date Bar
+  document.getElementById('btnPrevDay').addEventListener('click', () => {
+    currentDate = addDaysStr(currentDate, -1);
+    renderToday();
+  });
+  document.getElementById('btnNextDay').addEventListener('click', () => {
+    currentDate = addDaysStr(currentDate, 1);
+    renderToday();
+  });
+  document.getElementById('datePickerInput').addEventListener('change', (e) => {
+    if (e.target.value) {
+      currentDate = e.target.value;
+      renderToday();
+    }
+  });
+
+  // Weight & Body Fat
+  document.getElementById('inputWeight').addEventListener('change', (e) => {
+    const day = ensureDay(currentDate);
+    day.weight = e.target.value === '' ? null : Number(e.target.value);
+    saveState(true);
+    renderToday();
+    showToast('體重已記錄');
+  });
+  document.getElementById('inputBodyFat').addEventListener('change', (e) => {
+    const day = ensureDay(currentDate);
+    day.bodyFat = e.target.value === '' ? null : Number(e.target.value);
+    saveState(true);
+    renderToday();
+    showToast('體脂率已記錄');
+  });
+
+  // Water quick buttons
+  document.querySelectorAll('[data-water]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const delta = Number(btn.dataset.water);
+      const day = ensureDay(currentDate);
+      day.waterCc = Math.max(0, (Number(day.waterCc) || 0) + delta);
+      saveState(true);
+      renderToday();
+      showToast(`飲水 ${delta > 0 ? '+' : ''}${delta} cc（今日 ${day.waterCc} cc）`);
+    });
+  });
+
+  // Sweat level chips
+  document.querySelectorAll('#sweatLevelGroup .chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const day = ensureDay(currentDate);
+      day.exercise.level = btn.dataset.sweat;
+      if (btn.dataset.sweat === 'none') day.exercise.minutes = 0;
+      saveState(true);
+      renderToday();
+    });
+  });
+
+  document.getElementById('inputExMin').addEventListener('change', (e) => {
+    const day = ensureDay(currentDate);
+    day.exercise.minutes = Math.max(0, Number(e.target.value) || 0);
+    saveState(true);
+    renderToday();
+  });
+
+  document.getElementById('inputExNote').addEventListener('change', (e) => {
+    const day = ensureDay(currentDate);
+    day.exercise.note = e.target.value.trim();
+    saveState(true);
+  });
+
+  // Bowel counter
+  document.getElementById('btnBowelInc').addEventListener('click', () => {
+    const day = ensureDay(currentDate);
+    day.bowelCount = (Number(day.bowelCount) || 0) + 1;
+    saveState(true);
+    renderToday();
+  });
+  document.getElementById('btnBowelDec').addEventListener('click', () => {
+    const day = ensureDay(currentDate);
+    day.bowelCount = Math.max(0, (Number(day.bowelCount) || 0) - 1);
+    saveState(true);
+    renderToday();
+  });
+
+  // Copy Report
+  document.getElementById('btnCopyReport').addEventListener('click', copyTodayReport);
+
+  // Meal Modal
+  document.getElementById('btnOpenAddMeal').addEventListener('click', openMealModal);
+  document.getElementById('btnCloseMealModal').addEventListener('click', closeMealModal);
+  document.getElementById('mealModal').addEventListener('click', (e) => {
+    if (e.target.id === 'mealModal') closeMealModal();
+  });
+
+  document.querySelectorAll('#mealModalTabs button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#mealModalTabs button').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isQuick = btn.dataset.mode === 'quick';
+      document.getElementById('mealQuickPane').style.display = isQuick ? 'block' : 'none';
+      document.getElementById('mealCustomPane').style.display = isQuick ? 'none' : 'block';
+    });
+  });
+
+  document.querySelectorAll('#customTagGroup .chip-btn, #presetTagGroup .chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => btn.classList.toggle('active'));
+  });
+
+  document.getElementById('btnSubmitCustomMeal').addEventListener('click', () => {
+    const name = document.getElementById('customMealName').value.trim();
+    if (!name) {
+      showToast('請輸入餐點名稱');
+      return;
+    }
+    const meal = {
+      id: 'm_' + Date.now(),
+      mealType: document.getElementById('mealTypeSelect').value,
+      time: document.getElementById('mealTimeInput').value || nowTimeHHMM(),
+      name,
+      kcal: Number(document.getElementById('customMealKcal').value) || 0,
+      protein: Number(document.getElementById('customMealP').value) || 0,
+      carbs: Number(document.getElementById('customMealC').value) || 0,
+      fat: Number(document.getElementById('customMealF').value) || 0,
+      cost: Number(document.getElementById('customMealCost').value) || 0,
+      tags: Array.from(document.querySelectorAll('#customTagGroup .chip-btn.active')).map((b) => b.dataset.tag)
+    };
+    const day = ensureDay(currentDate);
+    day.meals.push(meal);
+
+    if (document.getElementById('chkSaveAsPreset').checked) {
+      state.presets.unshift({
+        id: 'p_' + Date.now(),
+        name: meal.name,
+        kcal: meal.kcal,
+        protein: meal.protein,
+        carbs: meal.carbs,
+        fat: meal.fat,
+        cost: meal.cost,
+        tags: [...meal.tags]
+      });
+    }
+
+    // Clear fields
+    ['customMealName', 'customMealKcal', 'customMealCost', 'customMealP', 'customMealC', 'customMealF'].forEach((id) => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('chkSaveAsPreset').checked = false;
+    document.querySelectorAll('#customTagGroup .chip-btn').forEach((b) => b.classList.remove('active'));
+
+    saveState(true);
+    renderToday();
+    closeMealModal();
+    showToast(`已加入：${meal.name}`);
+  });
+
+  // Chart Mode Switch
+  document.querySelectorAll('#chartModeSwitch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chartModeSwitch button').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      chartMode = btn.dataset.mode;
+      renderTrends();
+    });
+  });
+
+  // Preset Modal
+  document.getElementById('btnAddPreset').addEventListener('click', () => openPresetModal(null));
+  document.getElementById('btnClosePresetModal').addEventListener('click', closePresetModal);
+  document.getElementById('presetModal').addEventListener('click', (e) => {
+    if (e.target.id === 'presetModal') closePresetModal();
+  });
+
+  document.getElementById('btnSavePreset').addEventListener('click', () => {
+    const name = document.getElementById('pName').value.trim();
+    if (!name) {
+      showToast('請輸入品項名稱');
+      return;
+    }
+    const id = document.getElementById('editPresetId').value;
+    const obj = {
+      id: id || 'p_' + Date.now(),
+      name,
+      kcal: Number(document.getElementById('pKcal').value) || 0,
+      protein: Number(document.getElementById('pP').value) || 0,
+      carbs: Number(document.getElementById('pC').value) || 0,
+      fat: Number(document.getElementById('pF').value) || 0,
+      cost: Number(document.getElementById('pCost').value) || 0,
+      tags: Array.from(document.querySelectorAll('#presetTagGroup .chip-btn.active')).map((b) => b.dataset.tag)
+    };
+    if (id) {
+      const idx = state.presets.findIndex((x) => x.id === id);
+      if (idx >= 0) state.presets[idx] = obj;
+    } else {
+      state.presets.unshift(obj);
+    }
+    saveState(true);
+    renderLibrary();
+    closePresetModal();
+    showToast('已更新常用餐點選單');
+  });
+
+  document.getElementById('btnDeletePreset').addEventListener('click', () => {
+    const id = document.getElementById('editPresetId').value;
+    if (!id || !confirm('確定要刪除此常用餐點嗎？')) return;
+    state.presets = state.presets.filter((x) => x.id !== id);
+    saveState(true);
+    renderLibrary();
+    closePresetModal();
+    showToast('已刪除常用餐點');
+  });
+
+  // Cloud Sync Settings
+  document.getElementById('btnToggleTokenVis').addEventListener('click', () => {
+    const inp = document.getElementById('inputGhToken');
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    document.getElementById('btnToggleTokenVis').textContent = isPw ? '隱藏' : '顯示';
+  });
+
+  document.getElementById('btnSaveSync').addEventListener('click', () => {
+    syncCfg.gistId = document.getElementById('inputGistId').value.trim() || DEFAULT_GIST_ID;
+    syncCfg.token = document.getElementById('inputGhToken').value.trim();
+    saveSyncCfg();
+    if (syncCfg.token) {
+      syncBidirectional(false);
+    } else {
+      updateSyncUiStatus();
+      showToast('已切換回本機模式');
+    }
+  });
+
+  document.getElementById('btnShowQr').addEventListener('click', () => {
+    const gistId = document.getElementById('inputGistId').value.trim() || DEFAULT_GIST_ID;
+    const token = document.getElementById('inputGhToken').value.trim();
+    if (!token) {
+      showToast('請先填入 GitHub 同步金鑰再產生配對 QR Code');
+      return;
+    }
+    const baseUrl = window.location.origin + window.location.pathname;
+    const encoded = encodeURIComponent(btoa(`${gistId}|${token}`));
+    const pairUrl = `${baseUrl}#sync=${encoded}`;
+
+    const qrBox = document.getElementById('qrBox');
+    const qrCanvas = document.getElementById('qrCanvas');
+    qrCanvas.innerHTML = '';
+    qrBox.style.display = 'flex';
+    if (typeof QRCode !== 'undefined') {
+      new QRCode(qrCanvas, {
+        text: pairUrl,
+        width: 200,
+        height: 200,
+        colorDark: '#0F172A',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } else {
+      qrCanvas.textContent = pairUrl;
+    }
+  });
+
+  // Profile Save
+  document.getElementById('btnSaveProfile').addEventListener('click', () => {
+    const p = state.profile;
+    p.heightCm = Number(document.getElementById('profHeight').value) || 170;
+    p.age = Number(document.getElementById('profAge').value) || 40;
+    p.startWeight = Number(document.getElementById('profStartW').value) || 78.9;
+    p.targetWeight = Number(document.getElementById('profTargetW').value) || 75.0;
+    p.startDate = document.getElementById('profStartDate').value || '2026-12-20';
+    p.targetDate = document.getElementById('profTargetDate').value || '2027-01-03';
+    p.proteinTarget = Number(document.getElementById('profProtein').value) || 120;
+    p.waterTarget = Number(document.getElementById('profWater').value) || 3000;
+    p.calorieMin = Number(document.getElementById('profCalMin').value) || 1250;
+    p.dailyBudget = Number(document.getElementById('profBudget').value) || 300;
+    saveState(true);
+    renderToday();
+    showToast('個人檔案與減脂目標已儲存');
+  });
+
+  // Export / Import
+  document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    downloadBlob(JSON.stringify(state, null, 2), `FitLog14_Backup_${toLocalDateStr()}.json`, 'application/json');
+    showToast('已下載 JSON 備份檔');
+  });
+  document.getElementById('inputImportJson').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (!imported.days || !imported.profile) throw new Error('格式不符');
+        state = imported;
+        saveState(true);
+        renderActiveTab();
+        showToast('備份還原成功！');
+      } catch (err) {
+        showToast('匯入失敗：檔案格式錯誤');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // Auto pull when switching back to app
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && syncCfg.token && syncCfg.gistId) {
+      syncBidirectional(true);
+    }
+  });
+}
+
+// ================= Boot =================
+window.addEventListener('DOMContentLoaded', () => {
+  checkPairingHash();
+  initEvents();
+  updateSyncUiStatus();
+  renderToday();
+
+  if (syncCfg.token && syncCfg.gistId) {
+    syncBidirectional(true);
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});

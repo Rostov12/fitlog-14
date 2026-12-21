@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>FitLog 14｜14天輕盈減脂紀錄</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <div class="brand-group">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">FitLog 14</div>
+            <div class="brand-sub" id="headerGoalSub">78.9 ➔ 75.0 kg｜1/3 目標</div>
+          </div>
+        </div>
+        <button id="btnSyncPill" class="sync-pill" type="button" aria-label="雲端同步狀態">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="syncPillText">未連結雲端</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Date Switcher (Shown on Today tab) -->
+    <div id="dateBarWrap" class="date-bar">
+      <button id="btnPrevDay" class="icon-btn" type="button" aria-label="前一天">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <div class="date-center">
+        <label class="date-picker-trigger">
+          <span id="dateDisplayLabel">12/21 (一)</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <input id="datePickerInput" type="date" aria-label="選擇日期" />
+        </label>
+        <span id="countdownBadge" class="countdown-badge">倒數 13 天</span>
+      </div>
+      <button id="btnNextDay" class="icon-btn" type="button" aria-label="後一天">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+
+    <main class="main-content">
+      <!-- ================= TAB 1: 今日紀錄 ================= -->
+      <section id="tab-today" class="tab-panel active">
+        <!-- Hero 14-Day Goal Card -->
+        <div class="card hero-goal">
+          <div class="hero-top">
+            <div>
+              <div class="hero-label">最新紀錄體重（目標 <span id="heroTargetW">75.0</span> kg）</div>
+              <div class="hero-weight-big num"><span id="heroLatestW">78.9</span> <span style="font-size:16px;font-weight:600;">kg</span></div>
+            </div>
+            <div class="hero-chip num" id="heroRemainingChip">距目標 3.9 kg</div>
+          </div>
+          <div class="hero-progress-track">
+            <div class="hero-progress-fill" id="heroProgressFill" style="width: 5%;"></div>
+          </div>
+          <div class="hero-meta-row num">
+            <span id="heroBmiText">BMI 27.3｜BMR 1,657 kcal</span>
+            <span id="heroPaceText">理想配速 78.6 kg</span>
+          </div>
+        </div>
+
+        <!-- Weight & Body Fat Check-in -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3a9 9 0 1 0 9 9h-9V3z"></path><path d="M21 12a9 9 0 0 0-9-9"></path></svg>
+              當日體重與體脂
+            </h2>
+            <span id="weightDeltaPill" class="pill num">起始 78.9 kg</span>
+          </div>
+          <div class="grid-2">
+            <div class="field-group">
+              <label class="field-label" for="inputWeight">今日體重</label>
+              <div class="input-unit-wrap">
+                <input id="inputWeight" class="input-box num" type="number" step="0.1" min="30" max="200" inputmode="decimal" placeholder="例如 78.5" />
+                <span class="input-unit">kg</span>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="inputBodyFat">今日體脂率</label>
+              <div class="input-unit-wrap">
+                <input id="inputBodyFat" class="input-box num" type="number" step="0.1" min="5" max="60" inputmode="decimal" placeholder="例如 24.5" />
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Body Nutrition & Needs Check -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+              身體需求達標檢視
+            </h2>
+            <span id="todayCostPill" class="pill cost num">餐費 $0</span>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-head">
+              <span class="metric-name">總熱量（安全減脂區 <span id="lblCalRange" class="num">1250-1600</span>）</span>
+              <span class="metric-val num" id="valCalories">0 kcal</span>
+            </div>
+            <div class="bar-track"><div id="barCalories" class="bar-fill" style="width:0%"></div></div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-head">
+              <span class="metric-name">蛋白質（保肌達標線）</span>
+              <span class="metric-val num" id="valProtein">0 / 120 g</span>
+            </div>
+            <div class="bar-track"><div id="barProtein" class="bar-fill" style="width:0%"></div></div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-head">
+              <span class="metric-name">飲水量</span>
+              <span class="metric-val num" id="valWater">0 / 3,000 cc</span>
+            </div>
+            <div class="bar-track"><div id="barWater" class="bar-fill water" style="width:0%"></div></div>
+            <div class="chip-row">
+              <button class="chip-btn water-chip" type="button" data-water="300">+300 cc</button>
+              <button class="chip-btn water-chip" type="button" data-water="500">+500 cc</button>
+              <button class="chip-btn water-chip" type="button" data-water="1500">+1500 cc</button>
+              <button class="chip-btn" type="button" data-water="-300">-300</button>
+            </div>
+          </div>
+
+          <div class="macro-mini-grid num">
+            <div class="macro-mini"><span class="m-lbl">蛋白質</span><span class="m-num" id="miniP">0g</span></div>
+            <div class="macro-mini"><span class="m-lbl">碳水</span><span class="m-num" id="miniC">0g</span></div>
+            <div class="macro-mini"><span class="m-lbl">脂肪</span><span class="m-num" id="miniF">0g</span></div>
+            <div class="macro-mini"><span class="m-lbl">熱量赤字</span><span class="m-num" id="miniDeficit">0</span></div>
+          </div>
+
+          <div id="coachTipsList" class="coach-list"></div>
+        </div>
+
+        <!-- Sweat Exercise & Bowel Movement -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+              出汗運動量與排便紀錄
+            </h2>
+            <span id="sweatStatusPill" class="pill">未運動</span>
+          </div>
+
+          <div class="field-label">今日運動出汗程度</div>
+          <div class="chip-row" id="sweatLevelGroup" role="group" aria-label="運動出汗程度">
+            <button class="chip-btn" type="button" data-sweat="none">未運動</button>
+            <button class="chip-btn" type="button" data-sweat="walk">散步無汗</button>
+            <button class="chip-btn" type="button" data-sweat="light">微汗</button>
+            <button class="chip-btn" type="button" data-sweat="heavy">爆汗有氧</button>
+            <button class="chip-btn" type="button" data-sweat="weights">重訓流汗</button>
+          </div>
+
+          <div class="grid-2" style="margin-top: 12px;">
+            <div class="field-group">
+              <label class="field-label" for="inputExMin">運動時間</label>
+              <div class="input-unit-wrap">
+                <input id="inputExMin" class="input-box num" type="number" min="0" max="300" inputmode="numeric" placeholder="0" />
+                <span class="input-unit">分鐘</span>
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">今日排便次數</span>
+              <div class="counter-box">
+                <button id="btnBowelDec" class="counter-btn" type="button" aria-label="減少排便次數">−</button>
+                <span id="valBowelCount" class="counter-val num">0 次</span>
+                <button id="btnBowelInc" class="counter-btn" type="button" aria-label="增加排便次數">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group" style="margin-top: 10px;">
+            <label class="field-label" for="inputExNote">運動內容 / 當日身體備註</label>
+            <input id="inputExNote" class="input-box" type="text" placeholder="例如：快走 40 分鐘微出汗、昨晚睡得不錯" />
+          </div>
+        </div>
+
+        <!-- Daily Meals Log -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+              早中晚飲食與餐費明細
+            </h2>
+            <button id="btnOpenAddMeal" class="btn-primary" type="button" style="min-height:38px;padding:6px 14px;font-size:13px;">
+              + 記一餐
+            </button>
+          </div>
+          <div id="mealsContainer"></div>
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button id="btnCopyReport" class="btn-secondary btn-block" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              一鍵複製今日完整戰報
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: 走勢圖表 ================= -->
+      <section id="tab-trends" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+              體重與目標配速折線圖
+            </h2>
+            <div class="segmented" id="chartModeSwitch">
+              <button type="button" class="active" data-mode="split">分開看</button>
+              <button type="button" data-mode="dual">雙軸合併</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="weightChart" aria-label="體重變化折線圖"></canvas>
+          </div>
+          <p class="helper-text" style="margin:8px 0 0;">虛線為 12/20 (78.9kg) ➔ 1/3 (75.0kg) 理想配速線，綠線低於虛線代表進度超前。</p>
+        </div>
+
+        <div class="card" id="bodyFatChartCard">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+              體脂率變化走勢 (%)
+            </h2>
+            <span id="latestBfPill" class="pill indigo num">尚無體脂紀錄</span>
+          </div>
+          <div class="chart-wrap" style="height:190px;">
+            <canvas id="bodyFatChart" aria-label="體脂率變化折線圖"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+              每日熱量與餐費走勢
+            </h2>
+          </div>
+          <div class="chart-wrap" style="height:200px;">
+            <canvas id="calCostChart" aria-label="每日熱量與餐費走勢圖"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              歷史紀錄總表（點擊可跳回該日編輯）
+            </h2>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table num">
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>體重</th>
+                  <th>體脂</th>
+                  <th>熱量</th>
+                  <th>蛋白</th>
+                  <th>飲水</th>
+                  <th>排便</th>
+                  <th>運動</th>
+                  <th>餐費</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: 飲食庫與花費 ================= -->
+      <section id="tab-library" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg>
+              減脂期餐費統計
+            </h2>
+            <span id="budgetBadge" class="pill cost num">日預算 $300</span>
+          </div>
+          <div class="grid-3 num">
+            <div class="macro-mini"><span class="m-lbl">累計總花費</span><span class="m-num" id="statTotalCost">$0</span></div>
+            <div class="macro-mini"><span class="m-lbl">每日平均</span><span class="m-num" id="statAvgCost">$0</span></div>
+            <div class="macro-mini"><span class="m-lbl">有記錄天數</span><span class="m-num" id="statLoggedDays">0 天</span></div>
+          </div>
+          <div id="topCostList" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+              我的常用餐點選單庫
+            </h2>
+            <button id="btnAddPreset" class="btn-primary" type="button" style="min-height:36px;padding:6px 12px;font-size:12px;">+ 新增常吃</button>
+          </div>
+          <p class="helper-text" style="margin:0 0 10px;">點選卡片可修改單價或營養素，記錄三餐時就能 1 秒快點加入。</p>
+          <div id="presetLibraryList" class="preset-grid"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: 同步與設定 ================= -->
+      <section id="tab-settings" class="tab-panel">
+        <!-- Cloud Sync Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+              手機 ⇄ 電腦 雲端自動同步
+            </h2>
+            <span id="syncStatusTag" class="pill">本機模式</span>
+          </div>
+          <p class="helper-text" style="margin:0 0 12px;">
+            透過您專屬的 <strong>GitHub 私有 Gist</strong> 免費加密同步，金鑰只會保存在本機瀏覽器中，絕不上傳公開網頁。
+          </p>
+
+          <div class="field-group" style="margin-bottom:10px;">
+            <label class="field-label" for="inputGistId">私有 Gist ID（已自動為您建好並預填）</label>
+            <input id="inputGistId" class="input-box num" type="text" placeholder="貼上 Gist ID" />
+          </div>
+
+          <div class="field-group" style="margin-bottom:10px;">
+            <label class="field-label" for="inputGhToken">GitHub 同步金鑰（僅需勾選 gist 權限）</label>
+            <div style="display:flex;gap:8px;">
+              <input id="inputGhToken" class="input-box" type="password" placeholder="貼上 ghp_... 或 github_pat_..." autocomplete="off" />
+              <button id="btnToggleTokenVis" class="btn-outline" type="button" style="flex-shrink:0;">顯示</button>
+            </div>
+            <div class="helper-text" style="margin-top:4px;">
+              尚未建立金鑰？<a href="https://github.com/settings/tokens/new?scopes=gist&description=FitLog14-Sync" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;">點此 10 秒一鍵產生（已自動勾好 gist）</a>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button id="btnSaveSync" class="btn-primary" type="button" style="flex:1;">儲存並立即同步</button>
+            <button id="btnShowQr" class="btn-secondary" type="button" style="flex:1;">產生手機配對 QR Code</button>
+          </div>
+
+          <div id="qrBox" class="qr-container" style="display:none;">
+            <div id="qrCanvas"></div>
+            <div class="helper-text" style="text-align:center;">
+              用 <strong>Android 相機</strong>掃描上方 QR Code，手機 Chrome 開啟後會自動綁定雲端同步，再點選右上角「⋮ ➔ 安裝應用程式 / 加到主畫面」即變身手機桌面工具！
+            </div>
+          </div>
+        </div>
+
+        <!-- Profile & Goals Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="7" r="4"></circle><path d="M5.5 21a7.5 7.5 0 0 1 13 0"></path></svg>
+              個人檔案與減脂目標
+            </h2>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div class="field-group">
+              <label class="field-label" for="profHeight">身高 (cm)</label>
+              <input id="profHeight" class="input-box num" type="number" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profAge">年齡</label>
+              <input id="profAge" class="input-box num" type="number" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profStartW">起始體重 (kg)</label>
+              <input id="profStartW" class="input-box num" type="number" step="0.1" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profTargetW">目標體重 (kg)</label>
+              <input id="profTargetW" class="input-box num" type="number" step="0.1" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profStartDate">起始日期</label>
+              <input id="profStartDate" class="input-box" type="date" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profTargetDate">目標日期</label>
+              <input id="profTargetDate" class="input-box" type="date" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profProtein">每日蛋白質目標 (g)</label>
+              <input id="profProtein" class="input-box num" type="number" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profWater">每日飲水目標 (cc)</label>
+              <input id="profWater" class="input-box num" type="number" step="100" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profCalMin">熱量安全下限 (kcal)</label>
+              <input id="profCalMin" class="input-box num" type="number" step="50" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profBudget">每日餐費預算 (元)</label>
+              <input id="profBudget" class="input-box num" type="number" step="10" />
+            </div>
+          </div>
+          <button id="btnSaveProfile" class="btn-primary btn-block" type="button">儲存目標設定</button>
+        </div>
+
+        <!-- Backup & Export -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              資料匯出與備份
+            </h2>
+          </div>
+          <div class="grid-2">
+            <button id="btnExportCsv" class="btn-secondary" type="button">匯出 Excel (CSV)</button>
+            <button id="btnExportJson" class="btn-outline" type="button">下載 JSON 備份</button>
+          </div>
+          <div style="margin-top:8px;">
+            <label class="btn-outline btn-block" style="cursor:pointer;">
+              匯入 JSON 備份還原
+              <input id="inputImportJson" type="file" accept="application/json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="主導覽列">
+      <div class="bottom-nav-inner">
+        <button class="nav-item active" type="button" data-tab="today">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          </span>
+          <span>今日紀錄</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="trends">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+          </span>
+          <span>走勢圖表</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="library">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+          </span>
+          <span>飲食與花費</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="settings">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          </span>
+          <span>同步設定</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ================= MODAL: 新增一餐 (快選 + 自由輸入) ================= -->
+  <div id="mealModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mealModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="mealModalTitle" class="modal-title">新增飲食紀錄</h3>
+        <button id="btnCloseMealModal" class="icon-btn" type="button" aria-label="關閉">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field-group">
+          <label class="field-label" for="mealTypeSelect">餐別</label>
+          <select id="mealTypeSelect" class="input-box">
+            <option value="breakfast">早餐</option>
+            <option value="lunch">午餐</option>
+            <option value="dinner">晚餐</option>
+            <option value="snack">點心 / 飲品</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="mealTimeInput">時間</label>
+          <input id="mealTimeInput" class="input-box num" type="time" />
+        </div>
+      </div>
+
+      <div class="segmented" id="mealModalTabs" style="margin-bottom:12px;">
+        <button type="button" class="active" data-mode="quick">常用選單 1 秒快點</button>
+        <button type="button" data-mode="custom">手動輸入餐點</button>
+      </div>
+
+      <div id="mealQuickPane">
+        <div id="quickPresetGrid" class="preset-grid"></div>
+      </div>
+
+      <div id="mealCustomPane" style="display:none;">
+        <div class="field-group" style="margin-bottom:10px;">
+          <label class="field-label" for="customMealName">餐點名稱 *</label>
+          <input id="customMealName" class="input-box" type="text" placeholder="例如：7-11 椒麻雞胸肉 / 燙空心菜" />
+        </div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="field-group">
+            <label class="field-label" for="customMealKcal">熱量 (kcal)</label>
+            <input id="customMealKcal" class="input-box num" type="number" inputmode="numeric" placeholder="0" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="customMealCost">花費 (元)</label>
+            <input id="customMealCost" class="input-box num" type="number" inputmode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="field-group">
+            <label class="field-label" for="customMealP">蛋白質 (g)</label>
+            <input id="customMealP" class="input-box num" type="number" step="0.5" inputmode="decimal" placeholder="0" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="customMealC">碳水 (g)</label>
+            <input id="customMealC" class="input-box num" type="number" step="0.5" inputmode="decimal" placeholder="0" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="customMealF">脂肪 (g)</label>
+            <input id="customMealF" class="input-box num" type="number" step="0.5" inputmode="decimal" placeholder="0" />
+          </div>
+        </div>
+        <div class="chip-row" id="customTagGroup" style="margin-bottom:12px;">
+          <button class="chip-btn" type="button" data-tag="protein">高蛋白</button>
+          <button class="chip-btn" type="button" data-tag="veg">蔬菜纖維</button>
+          <button class="chip-btn" type="button" data-tag="fat">優質油脂</button>
+          <button class="chip-btn" type="button" data-tag="carb">優質碳水</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
+          <input id="chkSaveAsPreset" type="checkbox" style="width:18px;height:18px;accent-color:var(--primary);" />
+          同時加入「我的常用選單」，以後一鍵快點
+        </label>
+        <button id="btnSubmitCustomMeal" class="btn-primary btn-block" type="button">加入今日紀錄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: 編輯/新增常用餐點 ================= -->
+  <div id="presetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="presetModalTitle" class="modal-title">新增常用餐點</h3>
+        <button id="btnClosePresetModal" class="icon-btn" type="button" aria-label="關閉">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <input type="hidden" id="editPresetId" />
+      <div class="field-group" style="margin-bottom:10px;">
+        <label class="field-label" for="pName">品項名稱 *</label>
+        <input id="pName" class="input-box" type="text" placeholder="例如：BODY GOALS 抹茶高蛋白 (31g)" />
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field-group">
+          <label class="field-label" for="pKcal">熱量 (kcal)</label>
+          <input id="pKcal" class="input-box num" type="number" inputmode="numeric" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="pCost">單價 (元)</label>
+          <input id="pCost" class="input-box num" type="number" inputmode="numeric" />
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:10px;">
+        <div class="field-group">
+          <label class="field-label" for="pP">蛋白質 (g)</label>
+          <input id="pP" class="input-box num" type="number" step="0.5" inputmode="decimal" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="pC">碳水 (g)</label>
+          <input id="pC" class="input-box num" type="number" step="0.5" inputmode="decimal" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="pF">脂肪 (g)</label>
+          <input id="pF" class="input-box num" type="number" step="0.5" inputmode="decimal" />
+        </div>
+      </div>
+      <div class="chip-row" id="presetTagGroup" style="margin-bottom:14px;">
+        <button class="chip-btn" type="button" data-tag="protein">高蛋白</button>
+        <button class="chip-btn" type="button" data-tag="veg">蔬菜纖維</button>
+        <button class="chip-btn" type="button" data-tag="fat">優質油脂</button>
+        <button class="chip-btn" type="button" data-tag="carb">優質碳水</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="btnDeletePreset" class="btn-outline" type="button" style="color:var(--danger);border-color:#FECACA;display:none;">刪除</button>
+        <button id="btnSavePreset" class="btn-primary" type="button" style="flex:1;">儲存至常用選單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
