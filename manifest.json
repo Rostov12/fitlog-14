@@ -22,5 +22,28 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "飲水 +500cc",
+      "short_name": "+500cc水",
+      "description": "立即為今日飲水量加上 500cc",
+      "url": "./index.html?action=water500",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "記一餐",
+      "short_name": "記一餐",
+      "description": "開啟常用選單快速記錄飲食",
+      "url": "./index.html?action=addmeal",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "看走勢圖",
+      "short_name": "走勢圖表",
+      "description": "查看體重、體脂折線圖與達標預測",
+      "url": "./index.html?action=trends",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }

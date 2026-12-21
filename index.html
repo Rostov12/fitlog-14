@@ -135,8 +135,11 @@
 
           <div class="metric-row">
             <div class="metric-head">
-              <span class="metric-name">飲水量</span>
-              <span class="metric-val num" id="valWater">0 / 3,000 cc</span>
+              <span class="metric-name">飲水量（點擊數字可自訂 cc）</span>
+              <button id="btnEditWater" class="water-edit-btn num" type="button" aria-label="點此自訂今日飲水量">
+                <span id="valWater">0 / 3,000 cc</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+              </button>
             </div>
             <div class="bar-track"><div id="barWater" class="bar-fill water" style="width:0%"></div></div>
             <div class="chip-row">
@@ -194,6 +197,16 @@
             </div>
           </div>
 
+          <div class="field-group" style="margin-top: 12px;">
+            <span class="field-label">昨晚睡眠時數（影響皮質醇與隔日水腫）</span>
+            <div class="chip-row" id="sleepLevelGroup" role="group" aria-label="昨晚睡眠時數" style="margin-top:6px;">
+              <button class="chip-btn" type="button" data-sleep="<6h">&lt;6 小時</button>
+              <button class="chip-btn" type="button" data-sleep="6-7h">6–7 小時</button>
+              <button class="chip-btn" type="button" data-sleep="7-8h">7–8 小時</button>
+              <button class="chip-btn" type="button" data-sleep="8h+">8 小時+</button>
+            </div>
+          </div>
+
           <div class="field-group" style="margin-top: 10px;">
             <label class="field-label" for="inputExNote">運動內容 / 當日身體備註</label>
             <input id="inputExNote" class="input-box" type="text" placeholder="例如：快走 40 分鐘微出汗、昨晚睡得不錯" />
@@ -207,10 +220,16 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
               早中晚飲食與餐費明細
             </h2>
-            <button id="btnOpenAddMeal" class="btn-primary" type="button" style="min-height:38px;padding:6px 14px;font-size:13px;">
-              + 記一餐
-            </button>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btnCopyYesterday" class="btn-outline" type="button" style="min-height:38px;padding:6px 10px;font-size:12px;">
+                複製昨日
+              </button>
+              <button id="btnOpenAddMeal" class="btn-primary" type="button" style="min-height:38px;padding:6px 14px;font-size:13px;">
+                + 記一餐
+              </button>
+            </div>
           </div>
+          <p class="helper-text" style="margin:-4px 0 10px;">點擊任一餐點名稱可直接修改金額、熱量或時間。</p>
           <div id="mealsContainer"></div>
           <div style="margin-top:12px;display:flex;gap:8px;">
             <button id="btnCopyReport" class="btn-secondary btn-block" type="button">
@@ -223,6 +242,18 @@
 
       <!-- ================= TAB 2: 走勢圖表 ================= -->
       <section id="tab-trends" class="tab-panel">
+        <div class="card predict-card" id="predictionCard">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              達標日期智慧預測
+            </h2>
+            <span id="predictBadge" class="pill num">估算中</span>
+          </div>
+          <div id="predictHeadline" class="predict-highlight num">持續記錄 2 天以上將更精準</div>
+          <div id="predictSubtext" class="helper-text">結合累計熱量赤字與體重移動平均趨勢推算</div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">
@@ -237,7 +268,7 @@
           <div class="chart-wrap">
             <canvas id="weightChart" aria-label="體重變化折線圖"></canvas>
           </div>
-          <p class="helper-text" style="margin:8px 0 0;">虛線為 12/20 (78.9kg) ➔ 1/3 (75.0kg) 理想配速線，綠線低於虛線代表進度超前。</p>
+          <p class="helper-text" style="margin:8px 0 0;">灰虛線＝12/20 ➔ 1/3 理想配速；水藍線＝3日平滑趨勢（濾掉短期水腫波動）。</p>
         </div>
 
         <div class="card" id="bodyFatChartCard">
@@ -286,6 +317,7 @@
                   <th>蛋白</th>
                   <th>飲水</th>
                   <th>排便</th>
+                  <th>睡眠</th>
                   <th>運動</th>
                   <th>餐費</th>
                 </tr>
@@ -421,6 +453,15 @@
               <input id="profBudget" class="input-box num" type="number" step="10" />
             </div>
           </div>
+          <div class="field-group" style="margin-bottom:12px;">
+            <label class="field-label" for="profActivity">日常活動等級（影響 TDEE 與每日赤字估算）</label>
+            <select id="profActivity" class="input-box">
+              <option value="1.2">久坐辦公室（BMR × 1.20）</option>
+              <option value="1.35">輕度活動・日常通勤走動（BMR × 1.35，預設）</option>
+              <option value="1.5">中度活動・站立或每週運動 3–5 次（BMR × 1.50）</option>
+              <option value="1.65">高度活動・體力勞動或高強度訓練（BMR × 1.65）</option>
+            </select>
+          </div>
           <button id="btnSaveProfile" class="btn-primary btn-block" type="button">儲存目標設定</button>
         </div>
 
@@ -509,10 +550,31 @@
       </div>
 
       <div id="mealQuickPane">
+        <div class="portion-bar">
+          <span class="field-label" style="margin:0;">份量倍率</span>
+          <div class="segmented" id="portionSwitch">
+            <button type="button" data-mult="0.5">×0.5</button>
+            <button type="button" class="active" data-mult="1">×1</button>
+            <button type="button" data-mult="1.5">×1.5</button>
+            <button type="button" data-mult="2">×2</button>
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <input id="quickSearchInput" class="input-box" type="search" placeholder="🔍 搜尋常用餐點（例：高蛋白、地瓜、雞胸）" style="min-height:38px;font-size:13px;" />
+        </div>
+        <div class="filter-pills" id="quickFilterPills">
+          <button class="chip-btn active" type="button" data-filter="all">全部</button>
+          <button class="chip-btn" type="button" data-filter="protein">高蛋白</button>
+          <button class="chip-btn" type="button" data-filter="carb">原型碳水</button>
+          <button class="chip-btn" type="button" data-filter="veg">蔬菜纖維</button>
+          <button class="chip-btn" type="button" data-filter="fat">優質油脂</button>
+          <button class="chip-btn" type="button" data-filter="hydration">飲品</button>
+        </div>
         <div id="quickPresetGrid" class="preset-grid"></div>
       </div>
 
       <div id="mealCustomPane" style="display:none;">
+        <input type="hidden" id="editMealId" />
         <div class="field-group" style="margin-bottom:10px;">
           <label class="field-label" for="customMealName">餐點名稱 *</label>
           <input id="customMealName" class="input-box" type="text" placeholder="例如：7-11 椒麻雞胸肉 / 燙空心菜" />
