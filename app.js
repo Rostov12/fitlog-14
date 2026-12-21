@@ -337,8 +337,11 @@ function renderToday() {
   document.getElementById('barProtein').style.width = `${pPct}%`;
 
   const waterCc = Number(day.waterCc) || 0;
-  document.getElementById('valWater').textContent = `${waterCc.toLocaleString()} / ${p.waterTarget.toLocaleString()} cc`;
-  const wPct = Math.min(100, Math.round((waterCc / p.waterTarget) * 100));
+  const wPctRaw = Math.round((waterCc / Math.max(1, p.waterTarget)) * 100);
+  document.getElementById('valWater').textContent = waterCc > p.waterTarget
+    ? `${waterCc.toLocaleString()} / ${p.waterTarget.toLocaleString()} cc (${wPctRaw}%)`
+    : `${waterCc.toLocaleString()} / ${p.waterTarget.toLocaleString()} cc`;
+  const wPct = Math.min(100, wPctRaw);
   document.getElementById('barWater').style.width = `${wPct}%`;
 
   const deficit = Math.max(0, tdee + totals.exKcal - totals.kcal);
@@ -780,17 +783,23 @@ function updateSyncUiStatus(mode = null, customText = null) {
   }
 }
 
+function toEpochMs(isoStr) {
+  if (!isoStr) return 0;
+  const ms = Date.parse(isoStr);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 function mergeStates(localSt, remoteSt) {
   if (!remoteSt || !remoteSt.days) return localSt;
   const merged = JSON.parse(JSON.stringify(localSt));
 
-  // Merge profile & presets by newer root updatedAt
-  if ((remoteSt.updatedAt || '') > (localSt.updatedAt || '')) {
+  // Merge profile & presets by newer root epoch timestamp (handles +08:00 vs Z properly)
+  if (toEpochMs(remoteSt.updatedAt) > toEpochMs(localSt.updatedAt)) {
     if (remoteSt.profile) merged.profile = { ...merged.profile, ...remoteSt.profile };
     if (Array.isArray(remoteSt.presets) && remoteSt.presets.length) merged.presets = remoteSt.presets;
   }
 
-  // Per-day timestamp merge so Android & PC never overwrite each other's newer day
+  // Per-day epoch timestamp merge so Android & PC never overwrite each other's newer day
   const allDates = new Set([...Object.keys(localSt.days || {}), ...Object.keys(remoteSt.days || {})]);
   for (const d of allDates) {
     const lDay = localSt.days?.[d];
@@ -800,7 +809,7 @@ function mergeStates(localSt, remoteSt) {
     } else if (!rDay) {
       merged.days[d] = lDay;
     } else {
-      merged.days[d] = (rDay.updatedAt || '') > (lDay.updatedAt || '') ? rDay : lDay;
+      merged.days[d] = toEpochMs(rDay.updatedAt) > toEpochMs(lDay.updatedAt) ? rDay : lDay;
     }
   }
   merged.updatedAt = new Date().toISOString();
