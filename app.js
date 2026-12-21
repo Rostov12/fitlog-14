@@ -188,8 +188,19 @@ function getCuratedStorePresets() {
     { id: 'p_px_okra', name: '全聯 冷凍秋葵 (100g)', kcal: 33, protein: 2, carbs: 7, fat: 0.2, cost: 25, tags: ['veg', 'fiber'], store: 'px', pinned: false },
     { id: 'p_px_kelp', name: '美味堂 涼拌海帶絲 (100g)', kcal: 30, protein: 1.5, carbs: 5, fat: 0.5, cost: 40, tags: ['veg', 'fiber'], store: 'px', pinned: false },
     { id: 'p_px_woodear', name: '美味堂 涼拌黑木耳／雲耳 (100g)', kcal: 35, protein: 1, carbs: 7, fat: 0.5, cost: 42, tags: ['veg', 'fiber'], store: 'px', pinned: false },
-    { id: 'p_px_guava', name: '全聯 芭樂 (1顆中型約250g)', kcal: 100, protein: 2, carbs: 24, fat: 0.5, cost: 25, tags: ['veg', 'fiber'], store: 'px', pinned: false },
-    { id: 'p_px_kiwi', name: '全聯 奇異果 (1顆)', kcal: 55, protein: 1, carbs: 13, fat: 0.5, cost: 22, tags: ['veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_guava', name: '全聯 芭樂 (1顆中型約250g)', kcal: 100, protein: 2, carbs: 24, fat: 0.5, cost: 25, tags: ['fruit', 'veg', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_px_kiwi', name: '全聯 奇異果 (1顆)', kcal: 55, protein: 1, carbs: 13, fat: 0.5, cost: 22, tags: ['fruit', 'veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_tomato', name: '全聯 聖女小番茄 (15顆約150g)', kcal: 48, protein: 1.5, carbs: 10, fat: 0.3, cost: 35, tags: ['fruit', 'veg', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_px_apple', name: '全聯 富士蘋果 (1顆約180g)', kcal: 95, protein: 0.5, carbs: 25, fat: 0.3, cost: 25, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_dragonfruit', name: '全聯 火龍果 (半顆約200g・助排便)', kcal: 100, protein: 2, carbs: 23, fat: 0.4, cost: 30, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_blueberry', name: '全聯 藍莓 (1小盒125g)', kcal: 72, protein: 1, carbs: 18, fat: 0.4, cost: 89, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_strawberry', name: '全聯 草莓 (10顆約150g)', kcal: 50, protein: 1, carbs: 12, fat: 0.5, cost: 75, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_orange', name: '全聯 橘子／茂谷柑 (1顆中型)', kcal: 60, protein: 1, carbs: 15, fat: 0.2, cost: 15, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_jujube', name: '全聯 台灣蜜棗 (2顆約200g)', kcal: 88, protein: 2, carbs: 21, fat: 0.4, cost: 35, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_waxapple', name: '全聯 蓮霧 (2顆約180g)', kcal: 62, protein: 1, carbs: 15, fat: 0.2, cost: 35, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_papaya', name: '全聯 木瓜 (1份200g)', kcal: 78, protein: 1, carbs: 19, fat: 0.3, cost: 30, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_grapefruit', name: '全聯 葡萄柚 (半顆約150g)', kcal: 52, protein: 1, carbs: 13, fat: 0.2, cost: 20, tags: ['fruit', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_avocado', name: '全聯 酪梨 (1/4顆50g・優質好油)', kcal: 80, protein: 1, carbs: 4, fat: 7.5, cost: 25, tags: ['fruit', 'fat', 'fiber'], store: 'px', pinned: false },
     { id: 'p_px_tofu', name: '全聯 盒裝嫩豆腐 (300g整盒)', kcal: 180, protein: 16, carbs: 6, fat: 9, cost: 20, tags: ['protein', 'fat'], store: 'px', pinned: false },
     { id: 'p_px_eggtofu', name: '全聯 雞蛋豆腐 (半盒150g)', kcal: 125, protein: 10, carbs: 5, fat: 7, cost: 12, tags: ['protein', 'fat'], store: 'px', pinned: false },
     { id: 'p_px_yogurt', name: '質立 無糖希臘式優格 (100g份)', kcal: 85, protein: 6.7, carbs: 5, fat: 4, cost: 18, tags: ['protein'], store: 'px', pinned: false },
@@ -207,7 +218,9 @@ function getCuratedStorePresets() {
     { id: 'p_711_yuzusalad', name: '7-11 柚香和風嫩雞沙拉 (醬減半)', kcal: 185, protein: 14, carbs: 16, fat: 6, cost: 75, tags: ['protein', 'veg', 'fiber'], store: '711', pinned: false },
     { id: 'p_711_chickensalad', name: '7-11 鮮蔬烤雞沙拉 (醬減半)', kcal: 205, protein: 16, carbs: 15, fat: 8, cost: 79, tags: ['protein', 'veg', 'fiber'], store: '711', pinned: false },
     { id: 'p_711_salad', name: '7-11 一日野菜沙拉 (和風醬用一半)', kcal: 85, protein: 3.5, carbs: 11, fat: 2.5, cost: 59, tags: ['veg', 'fiber'], store: '711', pinned: true },
-    { id: 'p_711_guava', name: '7-11 切盒芭樂 (1盒)', kcal: 70, protein: 1.5, carbs: 17, fat: 0.3, cost: 49, tags: ['veg', 'fiber'], store: '711', pinned: false },
+    { id: 'p_711_guava', name: '7-11 切盒芭樂 (1盒)', kcal: 70, protein: 1.5, carbs: 17, fat: 0.3, cost: 49, tags: ['fruit', 'veg', 'fiber'], store: '711', pinned: false },
+    { id: 'p_711_banana', name: '7-11 單根香蕉 (運動前補碳)', kcal: 105, protein: 1.3, carbs: 27, fat: 0.4, cost: 20, tags: ['fruit', 'carb', 'fiber'], store: '711', pinned: false },
+    { id: 'p_711_applebox', name: '7-11 切盒蘋果／綜合水果', kcal: 85, protein: 0.8, carbs: 21, fat: 0.3, cost: 55, tags: ['fruit', 'fiber'], store: '711', pinned: false },
     { id: 'p_711_fibersoy', name: '7-11 統一陽光無糖高纖豆漿 (450ml)', kcal: 160, protein: 15.5, carbs: 12, fat: 6, cost: 30, tags: ['protein', 'fiber', 'hydration'], store: '711', pinned: false },
     { id: 'p_711_prosoy', name: '7-11 高蛋白鮮豆漿 (400ml)', kcal: 185, protein: 22, carbs: 8, fat: 7, cost: 39, tags: ['protein', 'hydration'], store: '711', pinned: false },
     { id: 'p_711_promilk', name: '7-11 義美／光泉高蛋白牛乳 (375ml)', kcal: 195, protein: 20, carbs: 18, fat: 4.5, cost: 45, tags: ['protein', 'hydration'], store: '711', pinned: false },
@@ -250,16 +263,23 @@ function ensureStorePresets(st) {
     if (typeof p.pinned !== 'boolean') p.pinned = ref ? !!ref.pinned : false;
   });
 
-  // 2. Non-destructive incremental seed of newly added PX Mart & 7-11 curated items (v3 = 54 items)
-  if ((st.catalogSeedVersion || 0) < 3) {
+  // 2. Non-destructive incremental seed (v4 = 67 items incl. full low-GI Taiwan fruits)
+  if ((st.catalogSeedVersion || 0) < 4) {
     const existingIds = new Set(st.presets.map((p) => p.id));
     const existingNames = new Set(st.presets.map((p) => (p.name || '').trim()));
+    // Also back-fill 'fruit' tag onto existing guava/kiwi presets
+    st.presets.forEach((p) => {
+      if (['p_px_guava', 'p_px_kiwi', 'p_711_guava'].includes(p.id)) {
+        if (!Array.isArray(p.tags)) p.tags = [];
+        if (!p.tags.includes('fruit')) p.tags.push('fruit');
+      }
+    });
     for (const item of curated) {
       if (!existingIds.has(item.id) && !existingNames.has(item.name)) {
         st.presets.push({ ...item, tags: [...item.tags] });
       }
     }
-    st.catalogSeedVersion = 3;
+    st.catalogSeedVersion = 4;
   }
   return st.presets;
 }
