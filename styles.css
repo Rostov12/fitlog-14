@@ -725,6 +725,51 @@ button {
   min-height: 30px;
 }
 
+.weighin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.weighin-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #F8FAFC;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.weighin-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.weighin-period {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--primary);
+}
+
+.weighin-period.evening {
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+
+.weighin-period.other {
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
 .meal-item-name {
   font-size: 14px;
   font-weight: 700;

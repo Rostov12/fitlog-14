@@ -190,6 +190,7 @@ function ensureDay(dateStr) {
       date: dateStr,
       weight: null,
       bodyFat: null,
+      weighIns: [],
       waterCc: 0,
       bowelCount: 0,
       exercise: { level: 'none', minutes: 0, note: '' },
@@ -201,7 +202,40 @@ function ensureDay(dateStr) {
   const day = state.days[dateStr];
   if (!day.exercise) day.exercise = { level: 'none', minutes: 0, note: '' };
   if (!Array.isArray(day.meals)) day.meals = [];
+  if (!Array.isArray(day.weighIns)) {
+    day.weighIns = [];
+    // Backwards-compatible migration: if old day has weight/bodyFat without weighIns
+    if ((day.weight !== null && day.weight !== '') || (day.bodyFat !== null && day.bodyFat !== '')) {
+      day.weighIns.push({
+        id: 'w_legacy_' + dateStr,
+        time: '08:00',
+        period: 'morning',
+        weight: day.weight !== null && day.weight !== '' ? Number(day.weight) : null,
+        bodyFat: day.bodyFat !== null && day.bodyFat !== '' ? Number(day.bodyFat) : null
+      });
+    }
+  }
   return day;
+}
+
+const WEIGH_PERIOD_LABELS = {
+  morning: '晨起空腹',
+  evening: '晚間睡前',
+  other: '其他時段'
+};
+
+function syncDayRepresentativeMetrics(day) {
+  const list = [...(day.weighIns || [])].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  day.weighIns = list;
+  const withW = list.filter((x) => x.weight !== null && x.weight !== '' && !isNaN(Number(x.weight)));
+  const withBf = list.filter((x) => x.bodyFat !== null && x.bodyFat !== '' && !isNaN(Number(x.bodyFat)));
+
+  // 晨起空腹優先作為當日趨勢代表值，若無晨起紀錄則取最新一筆
+  const morningW = withW.find((x) => x.period === 'morning' || (x.time && x.time < '12:00'));
+  day.weight = morningW ? Number(morningW.weight) : (withW.length ? Number(withW[withW.length - 1].weight) : null);
+
+  const morningBf = withBf.find((x) => x.period === 'morning' || (x.time && x.time < '12:00'));
+  day.bodyFat = morningBf ? Number(morningBf.bodyFat) : (withBf.length ? Number(withBf[withBf.length - 1].bodyFat) : null);
 }
 
 function saveState(triggerCloud = true) {
@@ -309,14 +343,24 @@ function renderToday() {
   document.getElementById('heroBmiText').textContent = `BMI ${bmi}｜BMR ${bmr.toLocaleString()}｜TDEE ${tdee.toLocaleString()} kcal`;
   document.getElementById('heroPaceText').textContent = `今日理想配速 ${idealToday.toFixed(1)} kg`;
 
-  // Weight & Body Fat Inputs
-  const wInput = document.getElementById('inputWeight');
-  const bfInput = document.getElementById('inputBodyFat');
-  if (document.activeElement !== wInput) wInput.value = day.weight !== null && day.weight !== '' ? day.weight : '';
-  if (document.activeElement !== bfInput) bfInput.value = day.bodyFat !== null && day.bodyFat !== '' ? day.bodyFat : '';
+  // Weight & Body Fat (Timestamped multiple logs per day)
+  const tInput = document.getElementById('inputWeighTime');
+  const pSelect = document.getElementById('selectWeighPeriod');
+  if (tInput && document.activeElement !== tInput && !tInput.value) {
+    tInput.value = nowTimeHHMM();
+  }
+  if (pSelect && document.activeElement !== pSelect && !pSelect.dataset.userPicked) {
+    pSelect.value = new Date().getHours() < 12 ? 'morning' : 'evening';
+  }
 
   const deltaPill = document.getElementById('weightDeltaPill');
-  if (day.weight !== null && day.weight !== '') {
+  const withW = (day.weighIns || []).filter((x) => x.weight !== null && x.weight !== '' && !isNaN(Number(x.weight)));
+  if (withW.length >= 2) {
+    const diffSwing = Number(withW[withW.length - 1].weight) - Number(withW[0].weight);
+    const sign = diffSwing > 0 ? '+' : '';
+    deltaPill.textContent = `早晚差 ${sign}${diffSwing.toFixed(1)} kg`;
+    deltaPill.className = `pill num ${diffSwing <= 0.5 ? '' : 'warn'}`;
+  } else if (day.weight !== null && day.weight !== '') {
     const diffStart = Number(day.weight) - p.startWeight;
     const sign = diffStart > 0 ? '+' : '';
     deltaPill.textContent = `較起始 ${sign}${diffStart.toFixed(1)} kg`;
@@ -325,6 +369,8 @@ function renderToday() {
     deltaPill.textContent = `起始 ${p.startWeight} kg`;
     deltaPill.className = 'pill num';
   }
+
+  renderWeighIns(day);
 
   // Nutrition Progress
   document.getElementById('todayCostPill').textContent = `餐費 $${totals.cost}`;
@@ -410,6 +456,48 @@ function renderToday() {
 
   // Meals List
   renderMealsList(day);
+}
+
+function renderWeighIns(day) {
+  const el = document.getElementById('weighInList');
+  if (!el) return;
+  const list = [...(day.weighIns || [])].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  if (!list.length) {
+    el.innerHTML = `<div class="helper-text" style="text-align:center;padding:4px 0;">今日尚未新增量測（建議晨起空腹與晚間各記一次，圖表會以晨起空腹為主）</div>`;
+    return;
+  }
+
+  el.innerHTML = list.map((w) => {
+    const pCls = w.period === 'evening' ? 'evening' : (w.period === 'other' ? 'other' : '');
+    const pLbl = WEIGH_PERIOD_LABELS[w.period] || '量測';
+    const wTxt = w.weight !== null && w.weight !== '' ? `<strong>${Number(w.weight).toFixed(1)} kg</strong>` : '-- kg';
+    const bfTxt = w.bodyFat !== null && w.bodyFat !== '' ? `體脂 ${Number(w.bodyFat).toFixed(1)}%` : '';
+    return `
+      <div class="weighin-item num">
+        <div class="weighin-left">
+          <span style="color:var(--primary);font-weight:700;">${escHtml(w.time || '--:--')}</span>
+          <span class="weighin-period ${pCls}">${pLbl}</span>
+          <span>${wTxt}</span>
+          ${bfTxt ? `<span style="color:var(--indigo);font-weight:600;">${bfTxt}</span>` : ''}
+        </div>
+        <button class="del-btn" type="button" data-del-weigh="${escHtml(w.id)}" aria-label="刪除此筆量測">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  el.querySelectorAll('[data-del-weigh]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.delWeigh;
+      const d = ensureDay(currentDate);
+      d.weighIns = (d.weighIns || []).filter((x) => x.id !== id);
+      syncDayRepresentativeMetrics(d);
+      saveState(true);
+      renderToday();
+      showToast('已刪除此筆量測紀錄');
+    });
+  });
 }
 
 function renderMealsList(day) {
@@ -722,10 +810,17 @@ function renderTrends() {
         deficitHtml = `<span style="color:#DC2626;font-weight:700;">+${Math.abs(def)}</span>`;
       }
     }
+    const wLogs = (rec.weighIns || []).filter((x) => x.weight !== null && x.weight !== '' && !isNaN(Number(x.weight)));
+    let weightCell = '--';
+    if (wLogs.length >= 2) {
+      weightCell = `${Number(wLogs[0].weight).toFixed(1)} / ${Number(wLogs[wLogs.length - 1].weight).toFixed(1)}kg`;
+    } else if (rec.weight !== null && rec.weight !== '') {
+      weightCell = `${Number(rec.weight).toFixed(1)}kg`;
+    }
     return `
       <tr data-jump-date="${d}">
         <td><strong>${formatShortDate(d)}</strong></td>
-        <td>${rec.weight !== null && rec.weight !== '' ? `${Number(rec.weight).toFixed(1)}kg` : '--'}</td>
+        <td>${weightCell}</td>
         <td>${rec.bodyFat !== null && rec.bodyFat !== '' ? `${Number(rec.bodyFat).toFixed(1)}%` : '--'}</td>
         <td>${t.kcal || '--'}</td>
         <td>${deficitHtml}</td>
@@ -1368,20 +1463,44 @@ function initEvents() {
     }
   });
 
-  // Weight & Body Fat
-  document.getElementById('inputWeight').addEventListener('change', (e) => {
+  // Weight & Body Fat (Timestamped multiple weigh-ins)
+  function submitWeighIn() {
+    const wRaw = document.getElementById('inputWeight').value.trim();
+    const bfRaw = document.getElementById('inputBodyFat').value.trim();
+    if (wRaw === '' && bfRaw === '') {
+      showToast('請至少輸入體重或體脂率');
+      return;
+    }
     const day = ensureDay(currentDate);
-    day.weight = e.target.value === '' ? null : Number(e.target.value);
+    const timeVal = document.getElementById('inputWeighTime').value || nowTimeHHMM();
+    const periodVal = document.getElementById('selectWeighPeriod').value || (timeVal < '12:00' ? 'morning' : 'evening');
+    day.weighIns.push({
+      id: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      time: timeVal,
+      period: periodVal,
+      weight: wRaw === '' ? null : Number(wRaw),
+      bodyFat: bfRaw === '' ? null : Number(bfRaw)
+    });
+    syncDayRepresentativeMetrics(day);
+    document.getElementById('inputWeight').value = '';
+    document.getElementById('inputBodyFat').value = '';
+    document.getElementById('inputWeighTime').value = nowTimeHHMM();
     saveState(true);
     renderToday();
-    showToast('體重已記錄');
+    showToast(`已記錄 ${timeVal} 量測數據`);
+  }
+
+  document.getElementById('btnAddWeighIn').addEventListener('click', submitWeighIn);
+  document.getElementById('selectWeighPeriod').addEventListener('change', (e) => {
+    e.target.dataset.userPicked = '1';
   });
-  document.getElementById('inputBodyFat').addEventListener('change', (e) => {
-    const day = ensureDay(currentDate);
-    day.bodyFat = e.target.value === '' ? null : Number(e.target.value);
-    saveState(true);
-    renderToday();
-    showToast('體脂率已記錄');
+  ['inputWeight', 'inputBodyFat'].forEach((id) => {
+    document.getElementById(id).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitWeighIn();
+      }
+    });
   });
 
   // Water quick buttons & direct custom cc input
