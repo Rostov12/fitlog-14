@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
 </head>
@@ -394,6 +394,10 @@
             <button id="btnSaveSync" class="btn-primary" type="button" style="flex:1;">儲存並立即同步</button>
             <button id="btnShowQr" class="btn-secondary" type="button" style="flex:1;">產生手機配對 QR Code</button>
           </div>
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;">
+            <button id="btnForcePull" class="btn-outline" type="button" style="flex:1;font-size:12px;">⬇️ 強制以雲端最新資料覆蓋本機</button>
+            <span class="helper-text num" style="white-space:nowrap;">版本 v2.1</span>
+          </div>
 
           <div id="qrBox" class="qr-container" style="display:none;">
             <div id="qrCanvas"></div>
@@ -672,6 +676,6 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=6" defer></script>
 </body>
 </html>

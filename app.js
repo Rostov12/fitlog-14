@@ -953,8 +953,8 @@ async function syncBidirectional(silent = false) {
       Accept: 'application/vnd.github+json'
     };
 
-    // 1. Pull remote Gist
-    const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, {
+    // 1. Pull remote Gist (cache-busted so mobile browsers never read stale Gist response)
+    const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}?_t=${Date.now()}`, {
       headers,
       cache: 'no-store'
     });
@@ -995,6 +995,45 @@ async function syncBidirectional(silent = false) {
     console.error('Sync error:', err);
     updateSyncUiStatus('error', '同步失敗');
     if (!silent) showToast(`雲端同步失敗：${err.message}`);
+  } finally {
+    isSyncing = false;
+  }
+}
+
+async function forcePullFromCloud() {
+  if (!syncCfg.token || !syncCfg.gistId) {
+    showToast('請先填入 GitHub 同步金鑰');
+    return;
+  }
+  if (isSyncing) return;
+  isSyncing = true;
+  updateSyncUiStatus('syncing');
+  try {
+    const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}?_t=${Date.now()}`, {
+      headers: {
+        Authorization: `token ${syncCfg.token.trim()}`,
+        Accept: 'application/vnd.github+json'
+      },
+      cache: 'no-store'
+    });
+    if (!getRes.ok) throw new Error(`HTTP ${getRes.status}`);
+    const gist = await getRes.json();
+    const remoteFile = gist.files?.[GIST_FILENAME];
+    if (!remoteFile || !remoteFile.content) throw new Error('雲端檔案為空');
+    const remoteData = JSON.parse(remoteFile.content);
+    if (!remoteData || !remoteData.days) throw new Error('雲端資料格式錯誤');
+
+    state = remoteData;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    syncCfg.lastSync = nowTimeHHMM();
+    saveSyncCfg();
+    updateSyncUiStatus('synced');
+    renderActiveTab();
+    showToast('已強制從雲端下載最新資料！');
+  } catch (err) {
+    console.error('Force pull error:', err);
+    updateSyncUiStatus('error', '拉取失敗');
+    showToast(`強制拉取失敗：${err.message}`);
   } finally {
     isSyncing = false;
   }
@@ -1593,6 +1632,11 @@ function initEvents() {
     }
   });
 
+  const btnForcePull = document.getElementById('btnForcePull');
+  if (btnForcePull) {
+    btnForcePull.addEventListener('click', () => forcePullFromCloud());
+  }
+
   document.getElementById('btnShowQr').addEventListener('click', () => {
     const gistId = document.getElementById('inputGistId').value.trim() || DEFAULT_GIST_ID;
     const token = document.getElementById('inputGhToken').value.trim();
@@ -1711,6 +1755,14 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swReloaded) return;
+      swReloaded = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
   }
 });
