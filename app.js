@@ -711,12 +711,43 @@ function renderQuotaReco(day, totals) {
   });
 }
 
+function resetWeighInForm() {
+  const editEl = document.getElementById('editWeighInId');
+  if (editEl) editEl.value = '';
+  document.getElementById('inputWeight').value = '';
+  document.getElementById('inputBodyFat').value = '';
+  document.getElementById('inputWeighTime').value = nowTimeHHMM();
+  const btnAdd = document.getElementById('btnAddWeighIn');
+  if (btnAdd) btnAdd.textContent = '+ 記錄此次量測';
+  const btnCancel = document.getElementById('btnCancelWeighEdit');
+  if (btnCancel) btnCancel.style.display = 'none';
+}
+
+function startWeighInEdit(w) {
+  const editEl = document.getElementById('editWeighInId');
+  if (editEl) editEl.value = w.id;
+  document.getElementById('inputWeighTime').value = w.time || nowTimeHHMM();
+  const pSel = document.getElementById('selectWeighPeriod');
+  if (pSel) {
+    pSel.value = w.period || 'morning';
+    pSel.dataset.userPicked = '1';
+  }
+  document.getElementById('inputWeight').value = w.weight !== null && w.weight !== undefined ? w.weight : '';
+  document.getElementById('inputBodyFat').value = w.bodyFat !== null && w.bodyFat !== undefined ? w.bodyFat : '';
+  const btnAdd = document.getElementById('btnAddWeighIn');
+  if (btnAdd) btnAdd.textContent = '💾 儲存修改';
+  const btnCancel = document.getElementById('btnCancelWeighEdit');
+  if (btnCancel) btnCancel.style.display = 'inline-flex';
+  document.getElementById('inputWeight').focus();
+  showToast(`正在編輯 ${w.time || ''} 量測紀錄`);
+}
+
 function renderWeighIns(day) {
   const el = document.getElementById('weighInList');
   if (!el) return;
   const list = [...(day.weighIns || [])].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   if (!list.length) {
-    el.innerHTML = `<div class="helper-text" style="text-align:center;padding:4px 0;">今日尚未新增量測（建議晨起空腹與晚間各記一次，圖表會以晨起空腹為主）</div>`;
+    el.innerHTML = `<div class="helper-text" style="text-align:center;padding:4px 0;">今日尚未新增量測（建議晨起空腹與晚間各記一次，點擊紀錄即可修改）</div>`;
     return;
   }
 
@@ -727,7 +758,7 @@ function renderWeighIns(day) {
     const bfTxt = w.bodyFat !== null && w.bodyFat !== '' ? `體脂 ${Number(w.bodyFat).toFixed(1)}%` : '';
     return `
       <div class="weighin-item num">
-        <div class="weighin-left">
+        <div class="weighin-left" data-edit-weigh="${escHtml(w.id)}" role="button" tabindex="0" aria-label="點擊修改此筆量測">
           <span style="color:var(--primary);font-weight:700;">${escHtml(w.time || '--:--')}</span>
           <span class="weighin-period ${pCls}">${pLbl}</span>
           <span>${wTxt}</span>
@@ -740,11 +771,19 @@ function renderWeighIns(day) {
     `;
   }).join('');
 
+  el.querySelectorAll('[data-edit-weigh]').forEach((row) => {
+    row.addEventListener('click', () => {
+      const target = (day.weighIns || []).find((x) => x.id === row.dataset.editWeigh);
+      if (target) startWeighInEdit(target);
+    });
+  });
+
   el.querySelectorAll('[data-del-weigh]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.delWeigh;
       const d = ensureDay(currentDate);
       d.weighIns = (d.weighIns || []).filter((x) => x.id !== id);
+      if (document.getElementById('editWeighInId')?.value === id) resetWeighInForm();
       syncDayRepresentativeMetrics(d);
       saveState(true);
       renderToday();
@@ -1883,6 +1922,279 @@ function closePresetModal() {
   document.getElementById('presetModal').classList.remove('open');
 }
 
+// ================= 14-Day Achievement PNG Card Generator =================
+let lastShareCardDataUrl = '';
+let lastShareCardBlob = null;
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function generateShareCardCanvas() {
+  const W = 1080, H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const p = state.profile;
+  const { latestW, latestBf } = getLatestWeightInfo();
+
+  // Compute summary metrics
+  const sortedAsc = Object.keys(state.days).sort();
+  let runningW = p.startWeight;
+  let totalDeficit = 0, totalCost = 0, costDays = 0;
+  for (const d of sortedAsc) {
+    const rec = state.days[d];
+    if (rec.weight !== null && rec.weight !== undefined && rec.weight !== '' && !isNaN(Number(rec.weight))) {
+      runningW = Number(rec.weight);
+    }
+    const t = calcDayTotals(rec);
+    if (t.cost > 0) { totalCost += t.cost; costDays++; }
+    if (t.kcal > 0) {
+      const { tdee } = calcBmrTdee(runningW);
+      totalDeficit += (tdee + t.exKcal - t.kcal);
+    }
+  }
+  const fatBurnedKg = (Math.max(0, totalDeficit) / 7700).toFixed(2);
+  const deltaW = latestW - p.startWeight;
+  const totalGoal = Math.max(0.1, p.startWeight - p.targetWeight);
+  const progressPct = Math.min(100, Math.max(5, Math.round((Math.max(0, p.startWeight - latestW) / totalGoal) * 100)));
+
+  // Build challenge days (up to 14/15 days)
+  const challengeDates = [];
+  let cCur = p.startDate;
+  for (let i = 0; i < 15 && cCur <= p.targetDate; i++) {
+    challengeDates.push(cCur);
+    cCur = addDaysStr(cCur, 1);
+  }
+  const todayIso = toLocalDateStr(new Date());
+  let streak = 0;
+  for (const d of challengeDates.filter((x) => x <= todayIso).reverse()) {
+    const rec = state.days[d];
+    const st = getDayStamps(rec);
+    if (st.count >= 2 || (rec && ((rec.meals || []).length > 0 || rec.weight !== null))) streak++;
+    else break;
+  }
+
+  // 1. Background
+  ctx.fillStyle = '#F4FBF8';
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Top Emerald Hero Banner
+  const grad = ctx.createLinearGradient(50, 48, W - 50, 390);
+  grad.addColorStop(0, '#059669');
+  grad.addColorStop(1, '#0D9488');
+  roundRectPath(ctx, 50, 48, W - 100, 355, 34);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.font = '700 28px "Noto Sans TC", "Inter", sans-serif';
+  ctx.fillText('FitLog 14｜14 天輕盈減脂成果戰報', 94, 114);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  roundRectPath(ctx, W - 310, 76, 220, 48, 24);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 24px "Inter", "Noto Sans TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${p.startDate.slice(5).replace('-', '/')} ➔ ${p.targetDate.slice(5).replace('-', '/')}`, W - 200, 108);
+  ctx.textAlign = 'left';
+
+  // Hero weight transformation
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = '600 24px "Noto Sans TC", sans-serif';
+  ctx.fillText(`起始 ${p.startWeight.toFixed(1)} kg   ➔   目標 ${p.targetWeight.toFixed(1)} kg`, 94, 178);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 94px "Inter", "Noto Sans TC", sans-serif';
+  ctx.fillText(`${latestW.toFixed(1)}`, 94, 286);
+  const wNumWidth = ctx.measureText(`${latestW.toFixed(1)}`).width;
+  ctx.font = '700 34px "Inter", sans-serif';
+  ctx.fillText('kg', 94 + wNumWidth + 12, 282);
+
+  // Delta pill
+  const deltaText = deltaW <= -0.05 ? `已減 ${deltaW.toFixed(1)} kg` : `距目標 ${Math.max(0, latestW - p.targetWeight).toFixed(1)} kg`;
+  ctx.fillStyle = '#FFFFFF';
+  roundRectPath(ctx, W - 330, 212, 240, 62, 31);
+  ctx.fill();
+  ctx.fillStyle = '#059669';
+  ctx.font = '800 28px "Noto Sans TC", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(deltaText, W - 210, 253);
+  ctx.textAlign = 'left';
+
+  // Progress bar
+  roundRectPath(ctx, 94, 326, W - 188, 22, 11);
+  ctx.fillStyle = 'rgba(255,255,255,0.26)';
+  ctx.fill();
+  roundRectPath(ctx, 94, 326, Math.max(24, ((W - 188) * progressPct) / 100), 22, 11);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = '600 22px "Noto Sans TC", sans-serif';
+  ctx.fillText(`目標進度 ${progressPct}%${latestBf !== null ? `  ｜  最新體脂 ${latestBf.toFixed(1)}%` : ''}`, 94, 382);
+
+  // 3. 4 KPI Cards (2x2 Grid)
+  const kpis = [
+    { label: '累計熱量赤字', val: `${Math.round(totalDeficit).toLocaleString()} kcal`, sub: '每日消耗 − 攝取', color: '#059669' },
+    { label: '預估實燒純脂', val: `${fatBurnedKg} kg`, sub: '每 7,700 kcal ≈ 1 kg', color: '#0891B2' },
+    { label: '連續打卡天數', val: `${streak} 天`, sub: `已追蹤 ${sortedAsc.length} 天紀錄`, color: '#4F46E5' },
+    { label: '減脂期總餐費', val: `$${Math.round(totalCost).toLocaleString()}`, sub: `日均 $${costDays ? Math.round(totalCost / costDays) : 0} 元`, color: '#D97706' }
+  ];
+
+  kpis.forEach((k, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = 50 + col * 500;
+    const y = 432 + row * 172;
+    roundRectPath(ctx, x, y, 480, 152, 24);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = '#D6ECE2';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#64748B';
+    ctx.font = '700 24px "Noto Sans TC", sans-serif';
+    ctx.fillText(k.label, x + 32, y + 48);
+
+    ctx.fillStyle = k.color;
+    ctx.font = '800 44px "Inter", "Noto Sans TC", sans-serif';
+    ctx.fillText(k.val, x + 32, y + 104);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '500 20px "Noto Sans TC", sans-serif';
+    ctx.fillText(k.sub, x + 32, y + 136);
+  });
+
+  // 4. Mini Weight Sparkline Card
+  const cx = 50, cy = 796, cw = W - 100, ch = 260;
+  roundRectPath(ctx, cx, cy, cw, ch, 26);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#D6ECE2';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 26px "Noto Sans TC", sans-serif';
+  ctx.fillText('體重走勢 vs 理想配速線', cx + 32, cy + 48);
+
+  const gx = cx + 48, gy = cy + 74, gw = cw - 96, gh = 140;
+  const minW = Math.min(p.targetWeight, latestW) - 0.8;
+  const maxW = Math.max(p.startWeight, latestW) + 0.8;
+  const mapX = (idx) => gx + (challengeDates.length > 1 ? (idx / (challengeDates.length - 1)) * gw : 0);
+  const mapY = (val) => gy + gh - ((val - minW) / Math.max(0.5, maxW - minW)) * gh;
+
+  // Ideal dashed line
+  ctx.save();
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(mapX(0), mapY(p.startWeight));
+  ctx.lineTo(mapX(challengeDates.length - 1), mapY(p.targetWeight));
+  ctx.stroke();
+  ctx.restore();
+
+  // Actual emerald line
+  const pts = [];
+  challengeDates.forEach((d, idx) => {
+    const wv = state.days[d]?.weight;
+    if (wv !== null && wv !== undefined && wv !== '' && !isNaN(Number(wv))) {
+      pts.push({ x: mapX(idx), y: mapY(Number(wv)), val: Number(wv) });
+    }
+  });
+  if (pts.length >= 2) {
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+  }
+  pts.forEach((pt) => {
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#059669';
+    ctx.stroke();
+  });
+
+  ctx.fillStyle = '#64748B';
+  ctx.font = '600 20px "Inter", sans-serif';
+  ctx.fillText(`${p.startDate.slice(5).replace('-', '/')} (${p.startWeight}kg)`, gx, cy + ch - 18);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${p.targetDate.slice(5).replace('-', '/')} (${p.targetWeight}kg)`, gx + gw, cy + ch - 18);
+  ctx.textAlign = 'left';
+
+  // 5. 14-Day Challenge Wall Card
+  const wx = 50, wy = 1076, ww = W - 100, wh = 200;
+  roundRectPath(ctx, wx, wy, ww, wh, 26);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#D6ECE2';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 24px "Noto Sans TC", sans-serif';
+  ctx.fillText('14 天打卡熱力紀錄', wx + 32, wy + 44);
+
+  const cellW = 114, cellH = 54, gapX = 16, gapY = 14;
+  challengeDates.slice(0, 14).forEach((d, idx) => {
+    const col = idx % 7;
+    const row = Math.floor(idx / 7);
+    const bx = wx + 32 + col * (cellW + gapX);
+    const by = wy + 64 + row * (cellH + gapY);
+    const st = getDayStamps(state.days[d]);
+    roundRectPath(ctx, bx, by, cellW, cellH, 12);
+    ctx.fillStyle = st.count === 4 ? '#059669' : (st.count >= 2 ? '#A7F3D0' : (st.count === 1 ? '#ECFDF5' : '#F1F5F9'));
+    ctx.fill();
+
+    ctx.fillStyle = st.count === 4 ? '#FFFFFF' : '#334155';
+    ctx.font = '700 20px "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`, bx + cellW / 2, by + 35);
+    ctx.textAlign = 'left';
+  });
+
+  // Footer
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '600 20px "Inter", "Noto Sans TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`FitLog 14 • 個人減脂與飲食雲端戰報 • ${toLocalDateStr(new Date())}`, W / 2, H - 28);
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
+function openShareCardModal() {
+  try {
+    const canvas = generateShareCardCanvas();
+    lastShareCardDataUrl = canvas.toDataURL('image/png');
+    canvas.toBlob((blob) => { lastShareCardBlob = blob; }, 'image/png');
+    document.getElementById('shareCardPreview').src = lastShareCardDataUrl;
+    document.getElementById('shareCardModal').classList.add('open');
+  } catch (err) {
+    showToast(`產生圖卡失敗：${err.message}`);
+  }
+}
+
+function closeShareCardModal() {
+  document.getElementById('shareCardModal').classList.remove('open');
+}
+
 // ================= Export & Copy Report =================
 function copyTodayReport() {
   const day = ensureDay(currentDate);
@@ -2008,7 +2320,7 @@ function initEvents() {
     }
   });
 
-  // Weight & Body Fat (Timestamped multiple weigh-ins)
+  // Weight & Body Fat (Timestamped multiple weigh-ins + inline edit)
   function submitWeighIn() {
     const wRaw = document.getElementById('inputWeight').value.trim();
     const bfRaw = document.getElementById('inputBodyFat').value.trim();
@@ -2017,25 +2329,80 @@ function initEvents() {
       return;
     }
     const day = ensureDay(currentDate);
+    const editId = document.getElementById('editWeighInId')?.value || '';
     const timeVal = document.getElementById('inputWeighTime').value || nowTimeHHMM();
     const periodVal = document.getElementById('selectWeighPeriod').value || (timeVal < '12:00' ? 'morning' : 'evening');
-    day.weighIns.push({
-      id: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+    const entry = {
+      id: editId || ('w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
       time: timeVal,
       period: periodVal,
       weight: wRaw === '' ? null : Number(wRaw),
       bodyFat: bfRaw === '' ? null : Number(bfRaw)
-    });
+    };
+    if (editId) {
+      const idx = day.weighIns.findIndex((x) => x.id === editId);
+      if (idx >= 0) day.weighIns[idx] = entry;
+      else day.weighIns.push(entry);
+    } else {
+      day.weighIns.push(entry);
+    }
     syncDayRepresentativeMetrics(day);
-    document.getElementById('inputWeight').value = '';
-    document.getElementById('inputBodyFat').value = '';
-    document.getElementById('inputWeighTime').value = nowTimeHHMM();
+    resetWeighInForm();
     saveState(true);
     renderToday();
-    showToast(`已記錄 ${timeVal} 量測數據`);
+    showToast(editId ? `已更新 ${timeVal} 量測數據` : `已記錄 ${timeVal} 量測數據`);
   }
 
   document.getElementById('btnAddWeighIn').addEventListener('click', submitWeighIn);
+  const btnCancelWeigh = document.getElementById('btnCancelWeighEdit');
+  if (btnCancelWeigh) btnCancelWeigh.addEventListener('click', resetWeighInForm);
+
+  // 14-Day Share Card PNG Modal
+  const btnGenShare = document.getElementById('btnGenShareCard');
+  if (btnGenShare) btnGenShare.addEventListener('click', openShareCardModal);
+  const btnCloseShare = document.getElementById('btnCloseShareModal');
+  if (btnCloseShare) btnCloseShare.addEventListener('click', closeShareCardModal);
+  const shareModal = document.getElementById('shareCardModal');
+  if (shareModal) {
+    shareModal.addEventListener('click', (e) => {
+      if (e.target.id === 'shareCardModal') closeShareCardModal();
+    });
+  }
+  const btnDlShare = document.getElementById('btnDownloadShareCard');
+  if (btnDlShare) {
+    btnDlShare.addEventListener('click', () => {
+      if (!lastShareCardDataUrl) return;
+      const a = document.createElement('a');
+      a.href = lastShareCardDataUrl;
+      a.download = `FitLog14_成果戰報_${toLocalDateStr(new Date())}.png`;
+      a.click();
+      showToast('已下載成果圖卡至相簿／下載資料夾！');
+    });
+  }
+  const btnNativeShare = document.getElementById('btnNativeShareCard');
+  if (btnNativeShare) {
+    btnNativeShare.addEventListener('click', async () => {
+      try {
+        if (lastShareCardBlob && navigator.canShare) {
+          const file = new File([lastShareCardBlob], `FitLog14_${toLocalDateStr(new Date())}.png`, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'FitLog 14 減脂成果戰報',
+              text: '我的 14 天減脂進度戰報！',
+              files: [file]
+            });
+            return;
+          }
+        }
+        // Fallback: download PNG
+        const a = document.createElement('a');
+        a.href = lastShareCardDataUrl;
+        a.download = `FitLog14_成果戰報_${toLocalDateStr(new Date())}.png`;
+        a.click();
+        showToast('此瀏覽器不支援直接分享圖片，已自動改為下載 PNG！');
+      } catch (e) {}
+    });
+  }
   const waistInp = document.getElementById('inputWaist');
   if (waistInp) {
     waistInp.addEventListener('change', (e) => {
