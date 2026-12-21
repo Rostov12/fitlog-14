@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitlog14-v2';
+const CACHE_NAME = 'fitlog14-v3';
 const CORE_ASSETS = [
   './',
   './index.html',

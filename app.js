@@ -655,19 +655,43 @@ function renderTrends() {
     });
   }
 
-  // History Table
+  // History Table + Cumulative Deficit
+  const sortedAsc = Object.keys(state.days).sort();
+  const weightForDay = {};
+  let runningW = state.profile.startWeight;
+  for (const d of sortedAsc) {
+    const wVal = state.days[d]?.weight;
+    if (wVal !== null && wVal !== undefined && wVal !== '' && !isNaN(Number(wVal))) {
+      runningW = Number(wVal);
+    }
+    weightForDay[d] = runningW;
+  }
+
+  let totalDeficit = 0;
   const tbody = document.getElementById('historyTableBody');
-  const sortedDesc = Object.keys(state.days).sort().reverse();
+  const sortedDesc = [...sortedAsc].reverse();
   tbody.innerHTML = sortedDesc.map((d) => {
     const rec = state.days[d];
     const t = calcDayTotals(rec);
     const exLbl = SWEAT_LABELS[rec.exercise?.level || 'none']?.label || '未運動';
+    let deficitHtml = '--';
+    if (t.kcal > 0) {
+      const { tdee } = calcBmrTdee(weightForDay[d]);
+      const def = tdee + t.exKcal - t.kcal;
+      totalDeficit += def;
+      if (def >= 0) {
+        deficitHtml = `<span style="color:#059669;font-weight:700;">-${def}</span>`;
+      } else {
+        deficitHtml = `<span style="color:#DC2626;font-weight:700;">+${Math.abs(def)}</span>`;
+      }
+    }
     return `
       <tr data-jump-date="${d}">
         <td><strong>${formatShortDate(d)}</strong></td>
         <td>${rec.weight !== null && rec.weight !== '' ? `${Number(rec.weight).toFixed(1)}kg` : '--'}</td>
         <td>${rec.bodyFat !== null && rec.bodyFat !== '' ? `${Number(rec.bodyFat).toFixed(1)}%` : '--'}</td>
         <td>${t.kcal || '--'}</td>
+        <td>${deficitHtml}</td>
         <td>${t.protein ? `${t.protein}g` : '--'}</td>
         <td>${rec.waterCc ? `${rec.waterCc}cc` : '--'}</td>
         <td>${rec.bowelCount || 0}次</td>
@@ -676,6 +700,12 @@ function renderTrends() {
       </tr>
     `;
   }).join('');
+
+  const fatBurnedKg = (Math.max(0, totalDeficit) / 7700).toFixed(2);
+  const pillDef = document.getElementById('totalDeficitPill');
+  if (pillDef) {
+    pillDef.textContent = `累計赤字 ${Math.round(totalDeficit).toLocaleString()} kcal (≈${fatBurnedKg}kg)`;
+  }
 
   tbody.querySelectorAll('tr[data-jump-date]').forEach((tr) => {
     tr.addEventListener('click', () => {
@@ -1019,16 +1049,23 @@ function copyTodayReport() {
 }
 
 function exportCsv() {
-  const rows = [['日期', '體重(kg)', '體脂(%)', '熱量(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '飲水(cc)', '排便(次)', '出汗運動', '運動分鐘', '餐費(元)', '餐點摘要']];
+  const rows = [['日期', '體重(kg)', '體脂(%)', '熱量(kcal)', '預估赤字(kcal)', '蛋白質(g)', '碳水(g)', '脂肪(g)', '飲水(cc)', '排便(次)', '出汗運動', '運動分鐘', '餐費(元)', '餐點摘要']];
+  let runningW = state.profile.startWeight;
   for (const d of Object.keys(state.days).sort()) {
     const rec = state.days[d];
+    if (rec.weight !== null && rec.weight !== undefined && rec.weight !== '' && !isNaN(Number(rec.weight))) {
+      runningW = Number(rec.weight);
+    }
     const t = calcDayTotals(rec);
+    const { tdee } = calcBmrTdee(runningW);
+    const defVal = t.kcal > 0 ? (tdee + t.exKcal - t.kcal) : '';
     const mealSummary = (rec.meals || []).map((m) => m.name).join(' / ');
     rows.push([
       d,
       rec.weight ?? '',
       rec.bodyFat ?? '',
       t.kcal,
+      defVal,
       t.protein,
       t.carbs,
       t.fat,
