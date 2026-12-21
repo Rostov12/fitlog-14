@@ -177,30 +177,54 @@ function getCuratedStorePresets() {
     { id: 'p_chicken_spicy', name: '美味堂 輕麻辣沙拉雞胸', kcal: 125, protein: 23, carbs: 3, fat: 2, cost: 59, tags: ['protein'], store: 'px', pinned: true },
     { id: 'p_px_chicken_lemon', name: '美味堂 青檸紅藜／柚子胡椒沙拉胸', kcal: 115, protein: 22, carbs: 2, fat: 1.5, cost: 59, tags: ['protein'], store: 'px', pinned: false },
     { id: 'p_px_oilchicken', name: '美味堂 產銷履歷油雞胸 (去皮100g)', kcal: 135, protein: 21, carbs: 1, fat: 4.5, cost: 30, tags: ['protein'], store: 'px', pinned: false },
+    { id: 'p_px_gizzard', name: '美味堂 滷雞胗 (100g份)', kcal: 100, protein: 20, carbs: 1, fat: 1.5, cost: 55, tags: ['protein'], store: 'px', pinned: false },
+    { id: 'p_px_tuna', name: '全聯 水煮鮪魚罐頭 (1罐瀝水)', kcal: 105, protein: 23, carbs: 0, fat: 1, cost: 55, tags: ['protein'], store: 'px', pinned: false },
+    { id: 'p_px_tilapia', name: '全聯 鯛魚腹片／鮮魚片 (100g)', kcal: 105, protein: 21, carbs: 0, fat: 2, cost: 55, tags: ['protein'], store: 'px', pinned: false },
     { id: 'p_sweetpotato', name: '全聯 烤地瓜 (1條約200g)', kcal: 260, protein: 3, carbs: 58, fat: 1, cost: 39, tags: ['carb', 'fiber'], store: 'px', pinned: true },
     { id: 'p_corn', name: '水煮黃玉米 (1根)', kcal: 195, protein: 5, carbs: 38, fat: 2, cost: 30, tags: ['carb', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_px_oats', name: '全聯 桂格大燕麥片 (乾重40g份)', kcal: 152, protein: 4.8, carbs: 26, fat: 3, cost: 12, tags: ['carb', 'fiber'], store: 'px', pinned: false },
     { id: 'p_px_edamame', name: '全聯 冷凍鹽味毛豆莢 (100g)', kcal: 115, protein: 12, carbs: 9, fat: 4, cost: 35, tags: ['protein', 'veg', 'fiber'], store: 'px', pinned: true },
+    { id: 'p_px_broccoli', name: '全聯 冷凍青花菜／花椰菜米 (200g)', kcal: 55, protein: 4, carbs: 10, fat: 0.5, cost: 35, tags: ['veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_okra', name: '全聯 冷凍秋葵 (100g)', kcal: 33, protein: 2, carbs: 7, fat: 0.2, cost: 25, tags: ['veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_kelp', name: '美味堂 涼拌海帶絲 (100g)', kcal: 30, protein: 1.5, carbs: 5, fat: 0.5, cost: 40, tags: ['veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_woodear', name: '美味堂 涼拌黑木耳／雲耳 (100g)', kcal: 35, protein: 1, carbs: 7, fat: 0.5, cost: 42, tags: ['veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_guava', name: '全聯 芭樂 (1顆中型約250g)', kcal: 100, protein: 2, carbs: 24, fat: 0.5, cost: 25, tags: ['veg', 'fiber'], store: 'px', pinned: false },
+    { id: 'p_px_kiwi', name: '全聯 奇異果 (1顆)', kcal: 55, protein: 1, carbs: 13, fat: 0.5, cost: 22, tags: ['veg', 'fiber'], store: 'px', pinned: false },
     { id: 'p_px_tofu', name: '全聯 盒裝嫩豆腐 (300g整盒)', kcal: 180, protein: 16, carbs: 6, fat: 9, cost: 20, tags: ['protein', 'fat'], store: 'px', pinned: false },
+    { id: 'p_px_eggtofu', name: '全聯 雞蛋豆腐 (半盒150g)', kcal: 125, protein: 10, carbs: 5, fat: 7, cost: 12, tags: ['protein', 'fat'], store: 'px', pinned: false },
     { id: 'p_px_yogurt', name: '質立 無糖希臘式優格 (100g份)', kcal: 85, protein: 6.7, carbs: 5, fat: 4, cost: 18, tags: ['protein'], store: 'px', pinned: false },
     { id: 'p_px_soymilk', name: '全聯 大醇豆／義美無糖豆漿 (400ml)', kcal: 140, protein: 15, carbs: 6, fat: 6, cost: 15, tags: ['protein', 'hydration'], store: 'px', pinned: false },
+    { id: 'p_px_blacksoy', name: '全聯 光泉／大醇豆無糖黑豆漿 (400ml)', kcal: 150, protein: 16, carbs: 7, fat: 6, cost: 18, tags: ['protein', 'hydration'], store: 'px', pinned: false },
     { id: 'p_px_salad', name: '全聯 截切生菜沙拉／燙青菜', kcal: 45, protein: 2, carbs: 7, fat: 0.5, cost: 45, tags: ['veg', 'fiber'], store: 'px', pinned: true },
 
     // 🏪 7-11
     { id: 'p_711_garlicbox', name: '7-11 香蒜烤雞鮮蔬餐盒', kcal: 365, protein: 24, carbs: 42, fat: 10, cost: 99, tags: ['protein', 'carb', 'veg'], store: '711', pinned: true },
     { id: 'p_711_21plusbox', name: '7-11 21Plus 高蛋白烤雞餐盒', kcal: 410, protein: 27, carbs: 46, fat: 11, cost: 99, tags: ['protein', 'carb', 'veg'], store: '711', pinned: false },
+    { id: 'p_711_drumstick', name: '7-11 21Plus 香草烤雞腿 (去皮)', kcal: 175, protein: 25, carbs: 3, fat: 7, cost: 65, tags: ['protein'], store: '711', pinned: false },
     { id: 'p_chicken_std', name: '7-11 舒肥雞胸肉 (原味/香草/鹽麴)', kcal: 130, protein: 24, carbs: 2, fat: 2, cost: 59, tags: ['protein'], store: '711', pinned: false },
+    { id: 'p_711_chawanmushi', name: '7-11 石安牧場日式茶碗蒸', kcal: 95, protein: 7.5, carbs: 6, fat: 4, cost: 42, tags: ['protein'], store: '711', pinned: false },
+    { id: 'p_711_soba', name: '7-11 日式冷蕎麥麵 (醬汁用一半)', kcal: 320, protein: 12, carbs: 62, fat: 2, cost: 59, tags: ['carb'], store: '711', pinned: false },
+    { id: 'p_711_yuzusalad', name: '7-11 柚香和風嫩雞沙拉 (醬減半)', kcal: 185, protein: 14, carbs: 16, fat: 6, cost: 75, tags: ['protein', 'veg', 'fiber'], store: '711', pinned: false },
+    { id: 'p_711_chickensalad', name: '7-11 鮮蔬烤雞沙拉 (醬減半)', kcal: 205, protein: 16, carbs: 15, fat: 8, cost: 79, tags: ['protein', 'veg', 'fiber'], store: '711', pinned: false },
     { id: 'p_711_salad', name: '7-11 一日野菜沙拉 (和風醬用一半)', kcal: 85, protein: 3.5, carbs: 11, fat: 2.5, cost: 59, tags: ['veg', 'fiber'], store: '711', pinned: true },
+    { id: 'p_711_guava', name: '7-11 切盒芭樂 (1盒)', kcal: 70, protein: 1.5, carbs: 17, fat: 0.3, cost: 49, tags: ['veg', 'fiber'], store: '711', pinned: false },
     { id: 'p_711_fibersoy', name: '7-11 統一陽光無糖高纖豆漿 (450ml)', kcal: 160, protein: 15.5, carbs: 12, fat: 6, cost: 30, tags: ['protein', 'fiber', 'hydration'], store: '711', pinned: false },
     { id: 'p_711_prosoy', name: '7-11 高蛋白鮮豆漿 (400ml)', kcal: 185, protein: 22, carbs: 8, fat: 7, cost: 39, tags: ['protein', 'hydration'], store: '711', pinned: false },
+    { id: 'p_711_promilk', name: '7-11 義美／光泉高蛋白牛乳 (375ml)', kcal: 195, protein: 20, carbs: 18, fat: 4.5, cost: 45, tags: ['protein', 'hydration'], store: '711', pinned: false },
+    { id: 'p_711_yogurtdrink', name: '7-11 無糖優酪乳 (200ml)', kcal: 110, protein: 6.5, carbs: 11, fat: 4, cost: 32, tags: ['protein', 'hydration'], store: '711', pinned: false },
     { id: 'p_711_onigiri', name: '7-11 鮭魚三角御飯糰', kcal: 195, protein: 6.5, carbs: 34, fat: 3.5, cost: 42, tags: ['carb'], store: '711', pinned: false },
     { id: 'p_711_oden', name: '7-11 關東煮蔬菜組 (蘿蔔+娃娃菜+菇)', kcal: 60, protein: 4, carbs: 11, fat: 0.5, cost: 60, tags: ['veg', 'fiber'], store: '711', pinned: false },
     { id: 'p_teaegg', name: '7-11 茶葉蛋 (1顆)', kcal: 75, protein: 7, carbs: 1, fat: 5, cost: 13, tags: ['protein', 'fat'], store: '711', pinned: false },
+    { id: 'p_711_2eggs', name: '7-11 海鹽水煮蛋 (2入裝)', kcal: 145, protein: 13, carbs: 1, fat: 10, cost: 35, tags: ['protein', 'fat'], store: '711', pinned: false },
     { id: 'p_711_softegg', name: '7-11 石安牧場溏心蛋 (1顆)', kcal: 72, protein: 6, carbs: 1.5, fat: 4.5, cost: 24, tags: ['protein', 'fat'], store: '711', pinned: false },
     { id: 'p_711_icesp', name: '7-11 冰烤地瓜 (中條)', kcal: 210, protein: 2.5, carbs: 48, fat: 0.5, cost: 35, tags: ['carb', 'fiber'], store: '711', pinned: false },
     { id: 'p_americano', name: '7-11 無糖美式咖啡 (大杯)', kcal: 15, protein: 0, carbs: 2, fat: 0, cost: 45, tags: ['hydration'], store: '711', pinned: true },
+    { id: 'p_711_tea', name: '7-11 無糖綠茶／烏龍茶 (600ml)', kcal: 0, protein: 0, carbs: 0, fat: 0, cost: 25, tags: ['hydration'], store: '711', pinned: false },
 
     // 🥗 外食 / 其他
     { id: 'p_greens', name: '外食 燙青菜 (少油無肉燥)', kcal: 55, protein: 2.5, carbs: 7, fat: 2, cost: 45, tags: ['veg', 'fiber'], store: 'other', pinned: false },
+    { id: 'p_out_drumstick', name: '自助餐 滷雞腿 (去皮1支)', kcal: 185, protein: 24, carbs: 2, fat: 9, cost: 65, tags: ['protein'], store: 'other', pinned: false },
+    { id: 'p_out_grainrice', name: '自助餐 紫米／五穀飯 (半碗100g)', kcal: 165, protein: 3.5, carbs: 35, fat: 1, cost: 15, tags: ['carb', 'fiber'], store: 'other', pinned: false },
     { id: 'p_soymilk', name: '早餐店 無糖豆漿 (400ml)', kcal: 140, protein: 14, carbs: 8, fat: 6, cost: 25, tags: ['protein', 'hydration'], store: 'other', pinned: false }
   ];
 }
@@ -226,8 +250,8 @@ function ensureStorePresets(st) {
     if (typeof p.pinned !== 'boolean') p.pinned = ref ? !!ref.pinned : false;
   });
 
-  // 2. One-time seed of newly added PX Mart & 7-11 curated items
-  if ((st.catalogSeedVersion || 0) < 2) {
+  // 2. Non-destructive incremental seed of newly added PX Mart & 7-11 curated items (v3 = 54 items)
+  if ((st.catalogSeedVersion || 0) < 3) {
     const existingIds = new Set(st.presets.map((p) => p.id));
     const existingNames = new Set(st.presets.map((p) => (p.name || '').trim()));
     for (const item of curated) {
@@ -235,7 +259,7 @@ function ensureStorePresets(st) {
         st.presets.push({ ...item, tags: [...item.tags] });
       }
     }
-    st.catalogSeedVersion = 2;
+    st.catalogSeedVersion = 3;
   }
   return st.presets;
 }
