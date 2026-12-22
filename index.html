@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=16" />
+  <link rel="stylesheet" href="./styles.css?v=17" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
 </head>
@@ -226,23 +226,56 @@
             <span id="sweatStatusPill" class="pill">未運動</span>
           </div>
 
-          <div class="field-label">今日運動出汗程度</div>
-          <div class="chip-row" id="sweatLevelGroup" role="group" aria-label="運動出汗程度">
-            <button class="chip-btn" type="button" data-sweat="none">未運動</button>
+          <div class="grid-2" style="margin-bottom: 10px;">
+            <div class="field-group">
+              <label class="field-label" for="inputExTime">運動時間</label>
+              <input id="inputExTime" class="input-box num" type="time" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="selectExPeriod">時段</label>
+              <select id="selectExPeriod" class="input-box">
+                <option value="morning">上午運動</option>
+                <option value="afternoon">下午運動</option>
+                <option value="evening">晚間運動</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-label">此次運動出汗程度</div>
+          <div class="chip-row" id="sweatLevelGroup" role="group" aria-label="運動出汗程度" style="margin-top:6px;">
             <button class="chip-btn" type="button" data-sweat="walk">散步無汗</button>
-            <button class="chip-btn" type="button" data-sweat="light">微汗</button>
+            <button class="chip-btn active" type="button" data-sweat="light">微汗</button>
             <button class="chip-btn" type="button" data-sweat="heavy">爆汗有氧</button>
             <button class="chip-btn" type="button" data-sweat="weights">重訓流汗</button>
           </div>
 
-          <div class="grid-2" style="margin-top: 12px;">
+          <div class="grid-2" style="margin-top: 10px;">
             <div class="field-group">
               <label class="field-label" for="inputExMin">運動時間</label>
               <div class="input-unit-wrap">
-                <input id="inputExMin" class="input-box num" type="number" min="0" max="300" inputmode="numeric" placeholder="0" />
+                <input id="inputExMin" class="input-box num" type="number" min="1" max="300" inputmode="numeric" placeholder="例如 15" />
                 <span class="input-unit">分鐘</span>
               </div>
             </div>
+            <div class="field-group">
+              <label class="field-label" for="inputExSessionNote">運動內容（選填）</label>
+              <input id="inputExSessionNote" class="input-box" type="text" placeholder="例如：站樁、快走、重訓" />
+            </div>
+          </div>
+
+          <input type="hidden" id="editExerciseId" />
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button id="btnCancelExEdit" class="btn-outline" type="button" style="display:none;min-height:42px;">取消</button>
+            <button id="btnAddExercise" class="btn-primary" type="button" style="flex:1;min-height:42px;">
+              + 記錄此次運動
+            </button>
+          </div>
+
+          <div id="exerciseList" class="weighin-list"></div>
+
+          <div class="divider"></div>
+
+          <div class="grid-2" style="align-items:end;">
             <div class="field-group">
               <span class="field-label">今日排便次數</span>
               <div class="counter-box">
@@ -250,6 +283,10 @@
                 <span id="valBowelCount" class="counter-val num">0 次</span>
                 <button id="btnBowelInc" class="counter-btn" type="button" aria-label="增加排便次數">+</button>
               </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="inputDayNote">當日身體備註</label>
+              <input id="inputDayNote" class="input-box" type="text" placeholder="例如：精神不錯、昨晚睡得好" />
             </div>
           </div>
 
@@ -261,11 +298,6 @@
               <button class="chip-btn" type="button" data-sleep="7-8h">7–8 小時</button>
               <button class="chip-btn" type="button" data-sleep="8h+">8 小時+</button>
             </div>
-          </div>
-
-          <div class="field-group" style="margin-top: 10px;">
-            <label class="field-label" for="inputExNote">運動內容 / 當日身體備註</label>
-            <input id="inputExNote" class="input-box" type="text" placeholder="例如：快走 40 分鐘微出汗、昨晚睡得不錯" />
           </div>
         </div>
 
@@ -509,7 +541,7 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;">
             <button id="btnForcePull" class="btn-outline" type="button" style="flex:1;font-size:12px;">⬇️ 強制以雲端最新資料覆蓋本機</button>
-            <span class="helper-text num" style="white-space:nowrap;">版本 v3.8</span>
+            <span class="helper-text num" style="white-space:nowrap;">版本 v3.9</span>
           </div>
 
           <div id="qrBox" class="qr-container" style="display:none;">
@@ -840,6 +872,6 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=16" defer></script>
+  <script src="./app.js?v=17" defer></script>
 </body>
 </html>

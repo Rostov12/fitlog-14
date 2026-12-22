@@ -158,6 +158,7 @@ let quickStoreFilter = 'pinned';
 let libStoreFilter = 'all';
 let libSearchKw = '';
 let showEveningWeight = true;
+let selectedExLevel = 'light';
 
 const STORE_META = {
   home: { label: '自備', cls: 'home' },
@@ -386,6 +387,7 @@ function ensureDay(dateStr) {
       waterCc: 0,
       bowelCount: 0,
       exercise: { level: 'none', minutes: 0, note: '' },
+      exercises: [],
       meals: [],
       note: '',
       updatedAt: ''
@@ -393,6 +395,21 @@ function ensureDay(dateStr) {
   }
   const day = state.days[dateStr];
   if (!day.exercise) day.exercise = { level: 'none', minutes: 0, note: '' };
+  if (!Array.isArray(day.exercises)) {
+    day.exercises = [];
+    // Backwards-compatible migration: if old day has single exercise without exercises array
+    const oldEx = day.exercise;
+    if (oldEx && ((oldEx.level && oldEx.level !== 'none') || (Number(oldEx.minutes) || 0) > 0)) {
+      day.exercises.push({
+        id: 'ex_legacy_' + dateStr,
+        time: '12:00',
+        period: 'afternoon',
+        level: oldEx.level && oldEx.level !== 'none' ? oldEx.level : 'light',
+        minutes: Number(oldEx.minutes) || 0,
+        note: (oldEx.note || '').trim()
+      });
+    }
+  }
   if (!Array.isArray(day.meals)) day.meals = [];
   if (!Array.isArray(day.weighIns)) {
     day.weighIns = [];
@@ -415,6 +432,43 @@ const WEIGH_PERIOD_LABELS = {
   evening: '晚間睡前',
   other: '其他時段'
 };
+
+const EX_PERIOD_LABELS = {
+  morning: '上午',
+  afternoon: '下午',
+  evening: '晚間'
+};
+
+const EX_INTENSITY_RANK = {
+  none: 0,
+  walk: 1,
+  light: 2,
+  weights: 3,
+  heavy: 4
+};
+
+function syncDayRepresentativeExercise(day) {
+  const list = [...(day.exercises || [])].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  day.exercises = list;
+  if (!list.length) {
+    day.exercise = { level: 'none', minutes: 0, note: '' };
+    return;
+  }
+  let topLevel = 'walk';
+  let totalMin = 0;
+  const notes = [];
+  for (const x of list) {
+    const lvl = x.level && SWEAT_LABELS[x.level] ? x.level : 'light';
+    if ((EX_INTENSITY_RANK[lvl] || 0) >= (EX_INTENSITY_RANK[topLevel] || 0)) topLevel = lvl;
+    totalMin += Math.max(0, Number(x.minutes) || 0);
+    if ((x.note || '').trim()) notes.push(x.note.trim());
+  }
+  day.exercise = {
+    level: topLevel,
+    minutes: totalMin,
+    note: notes.join(' / ')
+  };
+}
 
 function syncDayRepresentativeMetrics(day) {
   const list = [...(day.weighIns || [])].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
@@ -490,8 +544,16 @@ function calcDayTotals(day) {
     cost += Number(m.cost) || 0;
     (m.tags || []).forEach((t) => tags.add(t));
   }
-  const exInfo = SWEAT_LABELS[day.exercise?.level || 'none'] || SWEAT_LABELS.none;
-  const exKcal = Math.round((Number(day.exercise?.minutes) || 0) * exInfo.kcalPerMin);
+  let exKcal = 0;
+  if (Array.isArray(day.exercises) && day.exercises.length > 0) {
+    for (const ex of day.exercises) {
+      const info = SWEAT_LABELS[ex.level || 'none'] || SWEAT_LABELS.none;
+      exKcal += Math.round((Number(ex.minutes) || 0) * info.kcalPerMin);
+    }
+  } else {
+    const exInfo = SWEAT_LABELS[day.exercise?.level || 'none'] || SWEAT_LABELS.none;
+    exKcal = Math.round((Number(day.exercise?.minutes) || 0) * exInfo.kcalPerMin);
+  }
   return {
     kcal: Math.round(kcal),
     protein: Math.round(protein * 10) / 10,
@@ -604,12 +666,16 @@ function renderToday() {
   const pPct = Math.min(100, Math.round((totals.protein / p.proteinTarget) * 100));
   document.getElementById('barProtein').style.width = `${pPct}%`;
 
-  // Carb Target Range (with +20g exercise bonus on heavy/weights or >=30m light sweat)
+  // Carb Target Range (with +20g exercise bonus on heavy/weights, >=30m sweat, or >=180 kcal exercise)
   const carbMin = Number(p.carbMin) || 100;
   const baseCarbMax = Number(p.carbMax) || 150;
-  const exLvlForCarb = day.exercise?.level || 'none';
-  const exMinForCarb = Number(day.exercise?.minutes) || 0;
-  const carbExBonus = (exLvlForCarb === 'heavy' || exLvlForCarb === 'weights' || (exLvlForCarb === 'light' && exMinForCarb >= 30)) ? 20 : 0;
+  const exSessionsForCarb = day.exercises || [];
+  const hasIntenseEx = exSessionsForCarb.some((x) => x.level === 'heavy' || x.level === 'weights') ||
+    day.exercise?.level === 'heavy' || day.exercise?.level === 'weights';
+  const totalExMinForCarb = exSessionsForCarb.length
+    ? exSessionsForCarb.reduce((s, x) => s + (Number(x.minutes) || 0), 0)
+    : (Number(day.exercise?.minutes) || 0);
+  const carbExBonus = (hasIntenseEx || (day.exercise?.level === 'light' && totalExMinForCarb >= 30) || totals.exKcal >= 180) ? 20 : 0;
   const effCarbMax = baseCarbMax + carbExBonus;
   const lblCarbRange = document.getElementById('lblCarbRange');
   const lblCarbExTag = document.getElementById('lblCarbExTag');
@@ -716,28 +782,137 @@ function renderToday() {
     .map((t) => `<div class="coach-tip ${t.cls}"><span>${escHtml(t.text)}</span></div>`)
     .join('');
 
-  // Sweat Exercise, Sleep & Bowel
-  const exLevel = day.exercise?.level || 'none';
+  // Sweat Exercise (Timestamped multi-session), Sleep, Note & Bowel
+  const exTimeInp = document.getElementById('inputExTime');
+  const exPeriodSel = document.getElementById('selectExPeriod');
+  if (exTimeInp && document.activeElement !== exTimeInp && !exTimeInp.value) {
+    exTimeInp.value = nowTimeHHMM();
+  }
+  if (exPeriodSel && document.activeElement !== exPeriodSel && !exPeriodSel.dataset.userPicked) {
+    const h = new Date().getHours();
+    exPeriodSel.value = h < 12 ? 'morning' : (h < 18 ? 'afternoon' : 'evening');
+  }
   document.querySelectorAll('#sweatLevelGroup .chip-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.sweat === exLevel);
+    btn.classList.toggle('active', btn.dataset.sweat === selectedExLevel);
   });
+
+  const exList = day.exercises || [];
+  const totalExMin = exList.reduce((s, x) => s + (Number(x.minutes) || 0), 0);
+  const statusPill = document.getElementById('sweatStatusPill');
+  if (exList.length === 0) {
+    statusPill.textContent = '未運動';
+  } else if (exList.length === 1) {
+    const lbl = SWEAT_LABELS[exList[0].level]?.label || '運動';
+    statusPill.textContent = `${lbl} ${totalExMin}分${totals.exKcal > 0 ? ` (-${totals.exKcal}k)` : ''}`;
+  } else {
+    statusPill.textContent = `${exList.length} 次・共 ${totalExMin}分${totals.exKcal > 0 ? ` (-${totals.exKcal}k)` : ''}`;
+  }
+  renderExercises(day);
+
   const sleepVal = day.sleep || '';
   document.querySelectorAll('#sleepLevelGroup .chip-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.sleep === sleepVal);
   });
-  const exLabel = SWEAT_LABELS[exLevel]?.label || '未運動';
-  const exMin = Number(day.exercise?.minutes) || 0;
-  document.getElementById('sweatStatusPill').textContent = exLevel === 'none' ? '未運動' : `${exLabel}${exMin > 0 ? ` ${exMin}分` : ''}`;
-
-  const exMinInput = document.getElementById('inputExMin');
-  const exNoteInput = document.getElementById('inputExNote');
-  if (document.activeElement !== exMinInput) exMinInput.value = exMin || '';
-  if (document.activeElement !== exNoteInput) exNoteInput.value = day.exercise?.note || day.note || '';
+  const dayNoteInput = document.getElementById('inputDayNote');
+  if (dayNoteInput && document.activeElement !== dayNoteInput) {
+    dayNoteInput.value = day.note || '';
+  }
 
   document.getElementById('valBowelCount').textContent = `${Number(day.bowelCount) || 0} 次`;
 
   // Meals List
   renderMealsList(day);
+}
+
+function resetExerciseForm() {
+  const editEl = document.getElementById('editExerciseId');
+  if (editEl) editEl.value = '';
+  const minEl = document.getElementById('inputExMin');
+  const noteEl = document.getElementById('inputExSessionNote');
+  const timeEl = document.getElementById('inputExTime');
+  if (minEl) minEl.value = '';
+  if (noteEl) noteEl.value = '';
+  if (timeEl) timeEl.value = nowTimeHHMM();
+  const btnAdd = document.getElementById('btnAddExercise');
+  if (btnAdd) btnAdd.textContent = '+ 記錄此次運動';
+  const btnCancel = document.getElementById('btnCancelExEdit');
+  if (btnCancel) btnCancel.style.display = 'none';
+}
+
+function startExerciseEdit(ex) {
+  const editEl = document.getElementById('editExerciseId');
+  if (editEl) editEl.value = ex.id;
+  document.getElementById('inputExTime').value = ex.time || nowTimeHHMM();
+  const pSel = document.getElementById('selectExPeriod');
+  if (pSel) {
+    pSel.value = ex.period || (ex.time && ex.time < '12:00' ? 'morning' : (ex.time && ex.time < '18:00' ? 'afternoon' : 'evening'));
+    pSel.dataset.userPicked = '1';
+  }
+  selectedExLevel = ex.level && SWEAT_LABELS[ex.level] && ex.level !== 'none' ? ex.level : 'light';
+  document.querySelectorAll('#sweatLevelGroup .chip-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.sweat === selectedExLevel);
+  });
+  document.getElementById('inputExMin').value = ex.minutes || '';
+  document.getElementById('inputExSessionNote').value = ex.note || '';
+  const btnAdd = document.getElementById('btnAddExercise');
+  if (btnAdd) btnAdd.textContent = '儲存此筆修改';
+  const btnCancel = document.getElementById('btnCancelExEdit');
+  if (btnCancel) btnCancel.style.display = 'inline-flex';
+  document.getElementById('inputExMin').focus();
+}
+
+function renderExercises(day) {
+  const el = document.getElementById('exerciseList');
+  if (!el) return;
+  const list = day.exercises || [];
+  if (!list.length) {
+    el.innerHTML = `<div class="helper-text" style="margin-top:8px;">尚無今日運動紀錄（早、中、晚可分次記錄，熱量消耗將自動加總）</div>`;
+    return;
+  }
+  el.innerHTML = list.map((ex) => {
+    const pKey = ex.period || (ex.time && ex.time < '12:00' ? 'morning' : (ex.time && ex.time < '18:00' ? 'afternoon' : 'evening'));
+    const pLbl = EX_PERIOD_LABELS[pKey] || '其他';
+    const pCls = pKey === 'evening' ? 'evening' : (pKey === 'afternoon' ? 'other' : '');
+    const info = SWEAT_LABELS[ex.level] || SWEAT_LABELS.light;
+    const mins = Number(ex.minutes) || 0;
+    const kcal = Math.round(mins * info.kcalPerMin);
+    return `
+      <div class="weighin-item num">
+        <div class="weighin-left" data-edit-ex="${escHtml(ex.id)}" role="button" tabindex="0" aria-label="點擊修改此筆運動">
+          <span style="color:var(--primary);font-weight:700;">${escHtml(ex.time || '--:--')}</span>
+          <span class="weighin-period ${pCls}">${pLbl}</span>
+          <strong>${escHtml(info.label)} ${mins}分</strong>
+          ${kcal > 0 ? `<span style="color:var(--water);font-weight:600;">-${kcal}k</span>` : ''}
+          ${ex.note ? `<span style="color:var(--text-secondary);font-size:12px;">${escHtml(ex.note)}</span>` : ''}
+        </div>
+        <button class="del-btn" type="button" data-del-ex="${escHtml(ex.id)}" aria-label="刪除此筆運動">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  el.querySelectorAll('[data-edit-ex]').forEach((row) => {
+    row.addEventListener('click', () => {
+      const target = (day.exercises || []).find((x) => x.id === row.dataset.editEx);
+      if (target) startExerciseEdit(target);
+    });
+  });
+
+  el.querySelectorAll('[data-del-ex]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.delEx;
+      const d = ensureDay(currentDate);
+      d.exercises = (d.exercises || []).filter((x) => x.id !== id);
+      if (!Array.isArray(d.deletedIds)) d.deletedIds = [];
+      if (!d.deletedIds.includes(id)) d.deletedIds.push(id);
+      if (document.getElementById('editExerciseId')?.value === id) resetExerciseForm();
+      syncDayRepresentativeExercise(d);
+      saveState(true);
+      renderToday();
+      showToast('已刪除此筆運動紀錄');
+    });
+  });
 }
 
 function getDayStamps(day) {
@@ -1244,7 +1419,12 @@ function renderTrends() {
   tbody.innerHTML = sortedDesc.map((d) => {
     const rec = state.days[d];
     const t = calcDayTotals(rec);
-    const exLbl = SWEAT_LABELS[rec.exercise?.level || 'none']?.label || '未運動';
+    const exList = rec.exercises || [];
+    const exMinTot = exList.length ? exList.reduce((s, x) => s + (Number(x.minutes) || 0), 0) : (Number(rec.exercise?.minutes) || 0);
+    const exBaseLbl = SWEAT_LABELS[rec.exercise?.level || 'none']?.label || '未運動';
+    const exLbl = exList.length >= 2
+      ? `${exList.length}次 ${exMinTot}分`
+      : (exBaseLbl !== '未運動' && exMinTot > 0 ? `${exBaseLbl} ${exMinTot}分` : exBaseLbl);
     let deficitHtml = '--';
     if (t.kcal > 0) {
       const { tdee } = calcBmrTdee(weightForDay[d]);
@@ -1572,7 +1752,8 @@ function isDayEmpty(day) {
   const hasMeals = Array.isArray(day.meals) && day.meals.length > 0;
   const hasWater = (Number(day.waterCc) || 0) > 0;
   const hasBowel = (Number(day.bowelCount) || 0) > 0;
-  const hasEx = day.exercise && ((day.exercise.level && day.exercise.level !== 'none') || (Number(day.exercise.minutes) || 0) > 0 || !!(day.exercise.note || '').trim());
+  const hasExList = Array.isArray(day.exercises) && day.exercises.length > 0;
+  const hasEx = hasExList || (day.exercise && ((day.exercise.level && day.exercise.level !== 'none') || (Number(day.exercise.minutes) || 0) > 0 || !!(day.exercise.note || '').trim()));
   const hasNote = !!(day.note || '').trim();
   const hasSleep = !!day.sleep;
   const hasDeletes = (Array.isArray(day.deletedIds) && day.deletedIds.length > 0) || !!day.waterCleared || !!day.bowelCleared;
@@ -1582,6 +1763,20 @@ function isDayEmpty(day) {
 function normalizeDayForMerge(day) {
   const copy = JSON.parse(JSON.stringify(day));
   if (!copy.exercise) copy.exercise = { level: 'none', minutes: 0, note: '' };
+  if (!Array.isArray(copy.exercises)) {
+    copy.exercises = [];
+    const oldEx = copy.exercise;
+    if (oldEx && ((oldEx.level && oldEx.level !== 'none') || (Number(oldEx.minutes) || 0) > 0)) {
+      copy.exercises.push({
+        id: 'ex_legacy_' + (copy.date || ''),
+        time: '12:00',
+        period: 'afternoon',
+        level: oldEx.level && oldEx.level !== 'none' ? oldEx.level : 'light',
+        minutes: Number(oldEx.minutes) || 0,
+        note: (oldEx.note || '').trim()
+      });
+    }
+  }
   if (!Array.isArray(copy.meals)) copy.meals = [];
   if (!Array.isArray(copy.weighIns)) {
     copy.weighIns = [];
@@ -1661,11 +1856,18 @@ function mergeDayRecords(lDay, rDay) {
   if (!(res.note || '').trim() && (older.note || '').trim()) {
     res.note = older.note;
   }
-  const newerExEmpty = !res.exercise || (res.exercise.level === 'none' && !(Number(res.exercise.minutes) || 0) && !(res.exercise.note || '').trim());
-  const olderExHas = older.exercise && ((older.exercise.level && older.exercise.level !== 'none') || (Number(older.exercise.minutes) || 0) > 0 || !!(older.exercise.note || '').trim());
-  if (newerExEmpty && olderExHas) {
-    res.exercise = JSON.parse(JSON.stringify(older.exercise));
+  // Union exercises by id (preserve cross-device morning/afternoon sessions, respect tombstones)
+  const exMap = new Map();
+  for (const ex of (newer.exercises || [])) {
+    if (ex && ex.id && !deletedSet.has(ex.id)) exMap.set(ex.id, ex);
   }
+  for (const ex of (older.exercises || [])) {
+    if (ex && ex.id && !deletedSet.has(ex.id) && !exMap.has(ex.id)) {
+      exMap.set(ex.id, ex);
+    }
+  }
+  res.exercises = Array.from(exMap.values());
+  syncDayRepresentativeExercise(res);
 
   if (deletedSet.size > 0) {
     res.deletedIds = Array.from(deletedSet);
@@ -2394,14 +2596,17 @@ function copyTodayReport() {
   const day = ensureDay(currentDate);
   const t = calcDayTotals(day);
   const p = state.profile;
-  const exLbl = SWEAT_LABELS[day.exercise?.level || 'none']?.label || '未運動';
+  const exList = day.exercises || [];
+  const exSummary = exList.length
+    ? exList.map((x) => `${x.time || ''} ${SWEAT_LABELS[x.level]?.label || '運動'}${x.minutes}分${x.note ? `(${x.note})` : ''}`.trim()).join(' / ')
+    : (SWEAT_LABELS[day.exercise?.level || 'none']?.label || '未運動');
   const mealLines = (day.meals || []).map((m) => `• [${MEAL_LABELS[m.mealType] || ''} ${m.time || ''}] ${m.name}（${m.kcal} kcal / 蛋白${m.protein}g / $${m.cost}）`).join('\n');
 
   const report = [
     `【FitLog 14 減脂戰報｜${currentDate}】`,
     `體重：${day.weight ?? '--'} kg（目標 ${p.targetWeight} kg）｜體脂：${day.bodyFat ?? '--'}%`,
     `總熱量：${t.kcal} kcal｜蛋白質：${t.protein}/${p.proteinTarget}g｜碳水：${t.carbs}g｜脂肪：${t.fat}g`,
-    `飲水：${day.waterCc || 0}/${p.waterTarget} cc｜排便：${day.bowelCount || 0} 次｜運動：${exLbl}${day.exercise?.minutes ? ` ${day.exercise.minutes}分鐘` : ''}`,
+    `飲水：${day.waterCc || 0}/${p.waterTarget} cc｜排便：${day.bowelCount || 0} 次｜運動：${exSummary}`,
     `今日餐費：NT$ ${t.cost}`,
     '--- 餐點明細 ---',
     mealLines || '（尚未記錄）'
@@ -2665,29 +2870,81 @@ function initEvents() {
     });
   });
 
-  // Sweat level chips
+  // Sweat Exercise (Timestamped multi-session + inline edit)
   document.querySelectorAll('#sweatLevelGroup .chip-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const day = ensureDay(currentDate);
-      day.exercise.level = btn.dataset.sweat;
-      if (btn.dataset.sweat === 'none') day.exercise.minutes = 0;
-      saveState(true);
-      renderToday();
+      selectedExLevel = btn.dataset.sweat || 'light';
+      document.querySelectorAll('#sweatLevelGroup .chip-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.sweat === selectedExLevel);
+      });
     });
   });
 
-  document.getElementById('inputExMin').addEventListener('change', (e) => {
+  const exPeriodSel = document.getElementById('selectExPeriod');
+  if (exPeriodSel) {
+    exPeriodSel.addEventListener('change', (e) => {
+      e.target.dataset.userPicked = '1';
+    });
+  }
+
+  function submitExercise() {
+    const mins = Number(document.getElementById('inputExMin').value);
+    if (!Number.isFinite(mins) || mins <= 0) {
+      showToast('請輸入運動分鐘數（至少 1 分鐘）');
+      document.getElementById('inputExMin').focus();
+      return;
+    }
     const day = ensureDay(currentDate);
-    day.exercise.minutes = Math.max(0, Number(e.target.value) || 0);
+    const editId = document.getElementById('editExerciseId')?.value || '';
+    const timeVal = document.getElementById('inputExTime').value || nowTimeHHMM();
+    const periodVal = document.getElementById('selectExPeriod')?.value || (timeVal < '12:00' ? 'morning' : (timeVal < '18:00' ? 'afternoon' : 'evening'));
+    const noteVal = (document.getElementById('inputExSessionNote')?.value || '').trim();
+    const entry = {
+      id: editId || ('ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+      time: timeVal,
+      period: periodVal,
+      level: selectedExLevel || 'light',
+      minutes: Math.round(mins),
+      note: noteVal
+    };
+    if (editId) {
+      const idx = day.exercises.findIndex((x) => x.id === editId);
+      if (idx >= 0) day.exercises[idx] = entry;
+      else day.exercises.push(entry);
+    } else {
+      day.exercises.push(entry);
+    }
+    syncDayRepresentativeExercise(day);
+    resetExerciseForm();
     saveState(true);
     renderToday();
+    showToast(editId ? `已更新 ${timeVal} 運動紀錄` : `已記錄 ${timeVal} 運動 ${entry.minutes} 分鐘`);
+  }
+
+  const btnAddEx = document.getElementById('btnAddExercise');
+  if (btnAddEx) btnAddEx.addEventListener('click', submitExercise);
+  const btnCancelEx = document.getElementById('btnCancelExEdit');
+  if (btnCancelEx) btnCancelEx.addEventListener('click', resetExerciseForm);
+  ['inputExMin', 'inputExSessionNote'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitExercise();
+        }
+      });
+    }
   });
 
-  document.getElementById('inputExNote').addEventListener('change', (e) => {
-    const day = ensureDay(currentDate);
-    day.exercise.note = e.target.value.trim();
-    saveState(true);
-  });
+  const dayNoteInp = document.getElementById('inputDayNote');
+  if (dayNoteInp) {
+    dayNoteInp.addEventListener('change', (e) => {
+      const day = ensureDay(currentDate);
+      day.note = e.target.value.trim();
+      saveState(true);
+    });
+  }
 
   // Bowel counter
   document.getElementById('btnBowelInc').addEventListener('click', () => {
