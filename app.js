@@ -148,6 +148,7 @@ let chartMode = 'split';
 let charts = { weight: null, bodyFat: null, calCost: null };
 let syncTimer = null;
 let isSyncing = false;
+let lastAutoSyncMs = 0;
 let quickPortionMult = 1;
 let quickFilterTag = 'all';
 let quickSearchKw = '';
@@ -385,7 +386,7 @@ function ensureDay(dateStr) {
       exercise: { level: 'none', minutes: 0, note: '' },
       meals: [],
       note: '',
-      updatedAt: new Date().toISOString()
+      updatedAt: ''
     };
   }
   const day = state.days[dateStr];
@@ -827,6 +828,8 @@ function renderWeighIns(day) {
       const id = btn.dataset.delWeigh;
       const d = ensureDay(currentDate);
       d.weighIns = (d.weighIns || []).filter((x) => x.id !== id);
+      if (!Array.isArray(d.deletedIds)) d.deletedIds = [];
+      if (!d.deletedIds.includes(id)) d.deletedIds.push(id);
       if (document.getElementById('editWeighInId')?.value === id) resetWeighInForm();
       syncDayRepresentativeMetrics(d);
       saveState(true);
@@ -911,6 +914,8 @@ function renderMealsList(day) {
       const id = btn.dataset.delMeal;
       const d = ensureDay(currentDate);
       d.meals = d.meals.filter((m) => m.id !== id);
+      if (!Array.isArray(d.deletedIds)) d.deletedIds = [];
+      if (!d.deletedIds.includes(id)) d.deletedIds.push(id);
       saveState(true);
       renderToday();
       showToast('已刪除餐點紀錄');
@@ -1542,12 +1547,127 @@ function toEpochMs(isoStr) {
   return Number.isFinite(ms) ? ms : 0;
 }
 
+function isDayEmpty(day) {
+  if (!day) return true;
+  const hasWeight = day.weight !== null && day.weight !== undefined && day.weight !== '';
+  const hasBf = day.bodyFat !== null && day.bodyFat !== undefined && day.bodyFat !== '';
+  const hasWaist = day.waistCm !== null && day.waistCm !== undefined && day.waistCm !== '';
+  const hasWeighIns = Array.isArray(day.weighIns) && day.weighIns.length > 0;
+  const hasMeals = Array.isArray(day.meals) && day.meals.length > 0;
+  const hasWater = (Number(day.waterCc) || 0) > 0;
+  const hasBowel = (Number(day.bowelCount) || 0) > 0;
+  const hasEx = day.exercise && ((day.exercise.level && day.exercise.level !== 'none') || (Number(day.exercise.minutes) || 0) > 0 || !!(day.exercise.note || '').trim());
+  const hasNote = !!(day.note || '').trim();
+  const hasSleep = !!day.sleep;
+  const hasDeletes = (Array.isArray(day.deletedIds) && day.deletedIds.length > 0) || !!day.waterCleared || !!day.bowelCleared;
+  return !(hasWeight || hasBf || hasWaist || hasWeighIns || hasMeals || hasWater || hasBowel || hasEx || hasNote || hasSleep || hasDeletes);
+}
+
+function normalizeDayForMerge(day) {
+  const copy = JSON.parse(JSON.stringify(day));
+  if (!copy.exercise) copy.exercise = { level: 'none', minutes: 0, note: '' };
+  if (!Array.isArray(copy.meals)) copy.meals = [];
+  if (!Array.isArray(copy.weighIns)) {
+    copy.weighIns = [];
+    if ((copy.weight !== null && copy.weight !== undefined && copy.weight !== '') ||
+        (copy.bodyFat !== null && copy.bodyFat !== undefined && copy.bodyFat !== '')) {
+      copy.weighIns.push({
+        id: 'w_legacy_' + (copy.date || ''),
+        time: '08:00',
+        period: 'morning',
+        weight: copy.weight !== null && copy.weight !== undefined && copy.weight !== '' ? Number(copy.weight) : null,
+        bodyFat: copy.bodyFat !== null && copy.bodyFat !== undefined && copy.bodyFat !== '' ? Number(copy.bodyFat) : null
+      });
+    }
+  }
+  return copy;
+}
+
+function mergeDayRecords(lDay, rDay) {
+  const lEmpty = isDayEmpty(lDay);
+  const rEmpty = isDayEmpty(rDay);
+  if (lEmpty && !rEmpty) return JSON.parse(JSON.stringify(rDay));
+  if (rEmpty && !lEmpty) return JSON.parse(JSON.stringify(lDay));
+  if (lEmpty && rEmpty) {
+    return toEpochMs(rDay.updatedAt) >= toEpochMs(lDay.updatedAt)
+      ? JSON.parse(JSON.stringify(rDay))
+      : JSON.parse(JSON.stringify(lDay));
+  }
+
+  const lNorm = normalizeDayForMerge(lDay);
+  const rNorm = normalizeDayForMerge(rDay);
+  const rNewer = toEpochMs(rNorm.updatedAt) >= toEpochMs(lNorm.updatedAt);
+  const newer = rNewer ? rNorm : lNorm;
+  const older = rNewer ? lNorm : rNorm;
+
+  const deletedSet = new Set([...(lNorm.deletedIds || []), ...(rNorm.deletedIds || [])]);
+  const res = JSON.parse(JSON.stringify(newer));
+
+  // Union meals by id (preserve cross-device additions, respect tombstones)
+  const mealMap = new Map();
+  for (const m of newer.meals) {
+    if (m && m.id && !deletedSet.has(m.id)) mealMap.set(m.id, m);
+  }
+  for (const m of older.meals) {
+    if (m && m.id && !deletedSet.has(m.id) && !mealMap.has(m.id)) {
+      mealMap.set(m.id, m);
+    }
+  }
+  res.meals = Array.from(mealMap.values());
+
+  // Union weighIns by id (preserve cross-device weigh-ins, respect tombstones)
+  const weighMap = new Map();
+  for (const w of newer.weighIns) {
+    if (w && w.id && !deletedSet.has(w.id)) weighMap.set(w.id, w);
+  }
+  for (const w of older.weighIns) {
+    if (w && w.id && !deletedSet.has(w.id) && !weighMap.has(w.id)) {
+      weighMap.set(w.id, w);
+    }
+  }
+  res.weighIns = Array.from(weighMap.values());
+  syncDayRepresentativeMetrics(res);
+
+  // Preserve non-zero water / bowel unless explicitly cleared to 0
+  if ((Number(res.waterCc) || 0) === 0 && !res.waterCleared && (Number(older.waterCc) || 0) > 0) {
+    res.waterCc = older.waterCc;
+  }
+  if ((Number(res.bowelCount) || 0) === 0 && !res.bowelCleared && (Number(older.bowelCount) || 0) > 0) {
+    res.bowelCount = older.bowelCount;
+  }
+
+  // Preserve scalar fields set on the other device when blank on the newer side
+  if (!res.sleep && older.sleep) res.sleep = older.sleep;
+  if ((res.waistCm === null || res.waistCm === undefined || res.waistCm === '') &&
+      older.waistCm !== null && older.waistCm !== undefined && older.waistCm !== '') {
+    res.waistCm = older.waistCm;
+  }
+  if (!(res.note || '').trim() && (older.note || '').trim()) {
+    res.note = older.note;
+  }
+  const newerExEmpty = !res.exercise || (res.exercise.level === 'none' && !(Number(res.exercise.minutes) || 0) && !(res.exercise.note || '').trim());
+  const olderExHas = older.exercise && ((older.exercise.level && older.exercise.level !== 'none') || (Number(older.exercise.minutes) || 0) > 0 || !!(older.exercise.note || '').trim());
+  if (newerExEmpty && olderExHas) {
+    res.exercise = JSON.parse(JSON.stringify(older.exercise));
+  }
+
+  if (deletedSet.size > 0) {
+    res.deletedIds = Array.from(deletedSet);
+  } else {
+    delete res.deletedIds;
+  }
+  res.updatedAt = rNewer ? (rNorm.updatedAt || lNorm.updatedAt || '') : (lNorm.updatedAt || rNorm.updatedAt || '');
+  return res;
+}
+
 function mergeStates(localSt, remoteSt) {
   if (!remoteSt || !remoteSt.days) return localSt;
   const merged = JSON.parse(JSON.stringify(localSt));
 
   // Merge profile, presets & combos by newer root epoch timestamp
-  if (toEpochMs(remoteSt.updatedAt) > toEpochMs(localSt.updatedAt)) {
+  const remoteRootMs = toEpochMs(remoteSt.updatedAt);
+  const localRootMs = toEpochMs(localSt.updatedAt);
+  if (remoteRootMs > localRootMs) {
     if (remoteSt.profile) merged.profile = { ...merged.profile, ...remoteSt.profile };
     if (Array.isArray(remoteSt.presets) && remoteSt.presets.length) merged.presets = remoteSt.presets;
     if (Array.isArray(remoteSt.combos) && remoteSt.combos.length) merged.combos = remoteSt.combos;
@@ -1555,20 +1675,26 @@ function mergeStates(localSt, remoteSt) {
   ensureCombos(merged);
   ensureStorePresets(merged);
 
-  // Per-day epoch timestamp merge so Android & PC never overwrite each other's newer day
+  // Smart non-destructive per-day merge (empty stubs never overwrite real records)
+  merged.days = {};
   const allDates = new Set([...Object.keys(localSt.days || {}), ...Object.keys(remoteSt.days || {})]);
   for (const d of allDates) {
     const lDay = localSt.days?.[d];
     const rDay = remoteSt.days?.[d];
+    let resolved = null;
     if (!lDay) {
-      merged.days[d] = rDay;
+      resolved = JSON.parse(JSON.stringify(rDay));
     } else if (!rDay) {
-      merged.days[d] = lDay;
+      if (isDayEmpty(lDay) && !lDay.updatedAt) continue; // skip untouched local blank stub
+      resolved = JSON.parse(JSON.stringify(lDay));
     } else {
-      merged.days[d] = toEpochMs(rDay.updatedAt) > toEpochMs(lDay.updatedAt) ? rDay : lDay;
+      resolved = mergeDayRecords(lDay, rDay);
+    }
+    if (resolved && !(isDayEmpty(resolved) && !resolved.updatedAt)) {
+      merged.days[d] = resolved;
     }
   }
-  merged.updatedAt = new Date().toISOString();
+  merged.updatedAt = remoteRootMs >= localRootMs ? (remoteSt.updatedAt || localSt.updatedAt || '') : (localSt.updatedAt || remoteSt.updatedAt || '');
   return merged;
 }
 
@@ -1582,6 +1708,7 @@ async function syncBidirectional(silent = false) {
   }
   if (isSyncing) return;
   isSyncing = true;
+  lastAutoSyncMs = Date.now();
   updateSyncUiStatus('syncing');
 
   try {
@@ -1605,23 +1732,30 @@ async function syncBidirectional(silent = false) {
       } catch (e) {}
     }
 
-    // 2. Smart merge
-    state = mergeStates(state, remoteData);
+    // 2. Smart non-destructive merge
+    const merged = mergeStates(state, remoteData);
+    state = merged;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
-    // 3. Push merged state back to Gist
-    const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, {
-      method: 'PATCH',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        files: {
-          [GIST_FILENAME]: {
-            content: JSON.stringify(state, null, 2)
+    // 3. Only PATCH remote Gist if merged content actually differs from remote
+    const nextJson = JSON.stringify(state, null, 2);
+    const remoteJson = remoteData ? JSON.stringify(remoteData, null, 2) : '';
+    if (nextJson !== remoteJson) {
+      state.updatedAt = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId.trim())}`, {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          files: {
+            [GIST_FILENAME]: {
+              content: JSON.stringify(state, null, 2)
+            }
           }
-        }
-      })
-    });
-    if (!patchRes.ok) throw new Error(`寫入失敗 HTTP ${patchRes.status}`);
+        })
+      });
+      if (!patchRes.ok) throw new Error(`寫入失敗 HTTP ${patchRes.status}`);
+    }
 
     syncCfg.lastSync = nowTimeHHMM();
     saveSyncCfg();
@@ -2482,6 +2616,7 @@ function initEvents() {
       const delta = Number(btn.dataset.water);
       const day = ensureDay(currentDate);
       day.waterCc = Math.max(0, (Number(day.waterCc) || 0) + delta);
+      day.waterCleared = day.waterCc === 0 && delta < 0;
       saveState(true);
       renderToday();
       showToast(`飲水 ${delta > 0 ? '+' : ''}${delta} cc（今日 ${day.waterCc} cc）`);
@@ -2498,6 +2633,7 @@ function initEvents() {
       return;
     }
     day.waterCc = Math.round(num);
+    day.waterCleared = day.waterCc === 0;
     saveState(true);
     renderToday();
     showToast(`已更新今日飲水為 ${day.waterCc} cc`);
@@ -2541,12 +2677,14 @@ function initEvents() {
   document.getElementById('btnBowelInc').addEventListener('click', () => {
     const day = ensureDay(currentDate);
     day.bowelCount = (Number(day.bowelCount) || 0) + 1;
+    day.bowelCleared = false;
     saveState(true);
     renderToday();
   });
   document.getElementById('btnBowelDec').addEventListener('click', () => {
     const day = ensureDay(currentDate);
     day.bowelCount = Math.max(0, (Number(day.bowelCount) || 0) - 1);
+    day.bowelCleared = day.bowelCount === 0;
     saveState(true);
     renderToday();
   });
@@ -2835,12 +2973,16 @@ function initEvents() {
     e.target.value = '';
   });
 
-  // Auto pull when switching back to app
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && syncCfg.token && syncCfg.gistId) {
+  // Auto pull when switching back to app or focusing desktop browser window
+  function triggerAutoPullIfDue() {
+    if (syncCfg.token && syncCfg.gistId && (Date.now() - lastAutoSyncMs > 12000)) {
       syncBidirectional(true);
     }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') triggerAutoPullIfDue();
   });
+  window.addEventListener('focus', triggerAutoPullIfDue);
 }
 
 function handleUrlShortcuts() {
