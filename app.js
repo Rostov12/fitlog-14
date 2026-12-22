@@ -754,8 +754,7 @@ function getDayStamps(day) {
 
 function renderQuotaReco(day, totals, effCarbMax = 150) {
   const headEl = document.getElementById('quotaHeadText');
-  const rowEl = document.getElementById('quotaRecoRow');
-  if (!headEl || !rowEl) return;
+  if (!headEl) return;
   const p = state.profile;
   const remCal = p.calorieMax - totals.kcal;
   const remProt = Math.max(0, Math.round(p.proteinTarget - totals.protein));
@@ -764,68 +763,11 @@ function renderQuotaReco(day, totals, effCarbMax = 150) {
 
   if (remCal <= 0) {
     headEl.textContent = `🍽️ 今日熱量已達上限（超出 ${Math.abs(remCal)} kcal），建議喝水或散步消化`;
-    rowEl.innerHTML = '';
     return;
   }
 
   const carbQuotaTxt = remCarb >= 0 ? `碳水剩 ${remCarb}g` : `碳水超 +${Math.abs(remCarb)}g`;
   headEl.textContent = `🍽️ 剩餘空間：${remCal} kcal｜蛋白缺 ${remProt}g｜${carbQuotaTxt}｜預算 ${remBudget >= 0 ? '$' + remBudget : '-$' + Math.abs(remBudget)}`;
-
-  // Smart pick up to 3 matching presets that fit remaining calories & carb allowance
-  const needVeg = !totals.tags.has('veg');
-  const needFat = totals.fat < 25;
-  const lowCarbMode = remCarb <= 20;
-  const candidates = state.presets.filter((pr) => pr.kcal > 0 && pr.kcal <= remCal + 40);
-  const scored = candidates.map((pr) => {
-    let score = 0;
-    const tags = pr.tags || [];
-    const prCarbs = Number(pr.carbs) || 0;
-    if (needVeg && (tags.includes('veg') || tags.includes('fiber'))) score += 30;
-    if (remProt >= 10 && pr.protein >= 7) score += 25;
-    if (needFat && tags.includes('fat')) score += 18;
-    if (pr.kcal <= remCal) score += 10;
-    if (lowCarbMode) {
-      if (prCarbs <= 10) score += 22;
-      else if (prCarbs > 25) score -= 35;
-    }
-    return { pr, score };
-  }).sort((a, b) => b.score - a.score).slice(0, 3);
-
-  if (!scored.length) {
-    rowEl.innerHTML = `<span class="helper-text">今日配額已接近完美，喝杯水或黑檸檬水收尾吧！</span>`;
-    return;
-  }
-
-  rowEl.innerHTML = scored.map(({ pr }) => `
-    <button class="reco-chip num" type="button" data-reco-id="${escHtml(pr.id)}">
-      + ${escHtml(pr.name.split(' ')[0])} (${pr.kcal}k / $${pr.cost})
-    </button>
-  `).join('');
-
-  rowEl.querySelectorAll('[data-reco-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const pr = state.presets.find((x) => x.id === btn.dataset.recoId);
-      if (!pr) return;
-      const d = ensureDay(currentDate);
-      const h = new Date().getHours();
-      const mealType = h < 10 ? 'breakfast' : (h < 15 ? 'lunch' : (h < 21 ? 'dinner' : 'snack'));
-      d.meals.push({
-        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        mealType,
-        time: nowTimeHHMM(),
-        name: pr.name,
-        kcal: pr.kcal,
-        protein: pr.protein,
-        carbs: pr.carbs,
-        fat: pr.fat,
-        cost: pr.cost,
-        tags: [...(pr.tags || [])]
-      });
-      saveState(true);
-      renderToday();
-      showToast(`已一鍵補餐：${pr.name}`);
-    });
-  });
 }
 
 function resetWeighInForm() {
