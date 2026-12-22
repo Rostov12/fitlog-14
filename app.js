@@ -36,6 +36,8 @@ function getDefaultData() {
       calorieTarget: 1450,
       calorieMax: 1600,
       proteinTarget: 120,
+      carbMin: 100,
+      carbMax: 150,
       waterTarget: 3000,
       dailyBudget: 300
     },
@@ -602,6 +604,34 @@ function renderToday() {
   const pPct = Math.min(100, Math.round((totals.protein / p.proteinTarget) * 100));
   document.getElementById('barProtein').style.width = `${pPct}%`;
 
+  // Carb Target Range (with +20g exercise bonus on heavy/weights or >=30m light sweat)
+  const carbMin = Number(p.carbMin) || 100;
+  const baseCarbMax = Number(p.carbMax) || 150;
+  const exLvlForCarb = day.exercise?.level || 'none';
+  const exMinForCarb = Number(day.exercise?.minutes) || 0;
+  const carbExBonus = (exLvlForCarb === 'heavy' || exLvlForCarb === 'weights' || (exLvlForCarb === 'light' && exMinForCarb >= 30)) ? 20 : 0;
+  const effCarbMax = baseCarbMax + carbExBonus;
+  const lblCarbRange = document.getElementById('lblCarbRange');
+  const lblCarbExTag = document.getElementById('lblCarbExTag');
+  const valCarbs = document.getElementById('valCarbs');
+  const barCarbs = document.getElementById('barCarbs');
+  if (lblCarbRange) lblCarbRange.textContent = `${carbMin}-${effCarbMax}`;
+  if (lblCarbExTag) lblCarbExTag.textContent = carbExBonus ? '運動日+20g' : '';
+  if (valCarbs) {
+    valCarbs.textContent = totals.carbs > effCarbMax
+      ? `${totals.carbs} / ${effCarbMax} g (超 +${Math.round(totals.carbs - effCarbMax)}g)`
+      : `${totals.carbs} / ${effCarbMax} g`;
+  }
+  if (barCarbs) {
+    const cPct = Math.min(100, Math.round((totals.carbs / Math.max(1, effCarbMax)) * 100));
+    barCarbs.style.width = `${cPct}%`;
+    let cCls = 'carb';
+    if (totals.carbs > effCarbMax + 25) cCls = 'danger';
+    else if (totals.carbs > effCarbMax) cCls = 'warn';
+    else if (totals.carbs >= carbMin) cCls = '';
+    barCarbs.className = 'bar-fill ' + cCls;
+  }
+
   const waterCc = Number(day.waterCc) || 0;
   const wPctRaw = Math.round((waterCc / Math.max(1, p.waterTarget)) * 100);
   document.getElementById('valWater').textContent = waterCc > p.waterTarget
@@ -616,7 +646,7 @@ function renderToday() {
   document.getElementById('miniF').textContent = `${totals.fat}g`;
   document.getElementById('miniDeficit').textContent = totals.kcal > 0 ? `-${deficit}` : '--';
 
-  renderQuotaReco(day, totals);
+  renderQuotaReco(day, totals, effCarbMax);
 
   // Smart Coach Tips
   const tips = [];
@@ -659,11 +689,20 @@ function renderToday() {
     tips.push({ cls: 'info', text: `蛋白質距目標還差 ${remProt}g（${protHint}）。` });
   }
 
+  if (totals.carbs > effCarbMax) {
+    const overC = Math.round(totals.carbs - effCarbMax);
+    tips.push({ cls: 'warn', text: `今日碳水 ${totals.carbs}g 超出建議上限 (${effCarbMax}g) ${overC}g，後續餐次建議以純蛋白（雞胸／蛋白粉／蛋）與蔬菜為主，少碰甜食與澱粉。` });
+  } else if (totals.carbs >= effCarbMax - 20 && totals.carbs <= effCarbMax) {
+    tips.push({ cls: 'info', text: `碳水已達 ${totals.carbs}g（剩餘額度約 ${Math.round(effCarbMax - totals.carbs)}g），接下來搭蔬菜與高蛋白最穩！` });
+  } else if (!isTodayDaytime && totals.kcal > 0 && totals.carbs < carbMin) {
+    tips.push({ cls: 'info', text: `今日碳水僅 ${totals.carbs}g 偏低（建議 ${carbMin}–${effCarbMax}g），過低碳水易疲倦，明天早午餐可補烤地瓜或玉米。` });
+  }
+
   if (totals.kcal > 0 && !totals.tags.has('veg')) {
     tips.push({ cls: 'warn', text: '今日尚未記錄深色蔬菜，建議午或晚餐補一份燙青菜／生菜沙拉助消化。' });
   }
-  if (totals.kcal > 0 && totals.fat < 20) {
-    tips.push({ cls: 'info', text: `今日脂肪僅 ${totals.fat}g 偏低，可補充 10g 無調味堅果或水煮蛋維持荷爾蒙與排便順暢。` });
+  if (totals.kcal > 0 && totals.fat < (isTodayDaytime ? 20 : 30)) {
+    tips.push({ cls: 'info', text: `今日脂肪僅 ${totals.fat}g 偏低（建議 35–45g），可補充 10g 無調味堅果、酪梨或水煮蛋維持荷爾蒙與排便順暢。` });
   }
   if (day.sleep === '<6h') {
     tips.push({ cls: 'warn', text: '昨晚睡眠不足 6 小時，隔天容易皮質醇升高造成暫時性水腫，體重微幅波動屬正常現象！' });
@@ -673,7 +712,7 @@ function renderToday() {
   }
 
   document.getElementById('coachTipsList').innerHTML = tips
-    .slice(0, 4)
+    .slice(0, 5)
     .map((t) => `<div class="coach-tip ${t.cls}"><span>${escHtml(t.text)}</span></div>`)
     .join('');
 
@@ -713,13 +752,14 @@ function getDayStamps(day) {
   return { weight: hasWeight, protein: proteinMet, water: waterMet, cal: calInZone, count };
 }
 
-function renderQuotaReco(day, totals) {
+function renderQuotaReco(day, totals, effCarbMax = 150) {
   const headEl = document.getElementById('quotaHeadText');
   const rowEl = document.getElementById('quotaRecoRow');
   if (!headEl || !rowEl) return;
   const p = state.profile;
   const remCal = p.calorieMax - totals.kcal;
   const remProt = Math.max(0, Math.round(p.proteinTarget - totals.protein));
+  const remCarb = Math.round(effCarbMax - totals.carbs);
   const remBudget = p.dailyBudget - totals.cost;
 
   if (remCal <= 0) {
@@ -728,19 +768,26 @@ function renderQuotaReco(day, totals) {
     return;
   }
 
-  headEl.textContent = `🍽️ 剩餘安全空間：還可吃 ${remCal} kcal ｜ 蛋白缺 ${remProt}g ｜ 預算剩 ${remBudget >= 0 ? '$' + remBudget : '-$' + Math.abs(remBudget)}`;
+  const carbQuotaTxt = remCarb >= 0 ? `碳水剩 ${remCarb}g` : `碳水超 +${Math.abs(remCarb)}g`;
+  headEl.textContent = `🍽️ 剩餘空間：${remCal} kcal｜蛋白缺 ${remProt}g｜${carbQuotaTxt}｜預算 ${remBudget >= 0 ? '$' + remBudget : '-$' + Math.abs(remBudget)}`;
 
-  // Smart pick up to 3 matching presets that fit remaining calories
+  // Smart pick up to 3 matching presets that fit remaining calories & carb allowance
   const needVeg = !totals.tags.has('veg');
-  const needFat = totals.fat < 20;
+  const needFat = totals.fat < 25;
+  const lowCarbMode = remCarb <= 20;
   const candidates = state.presets.filter((pr) => pr.kcal > 0 && pr.kcal <= remCal + 40);
   const scored = candidates.map((pr) => {
     let score = 0;
     const tags = pr.tags || [];
+    const prCarbs = Number(pr.carbs) || 0;
     if (needVeg && (tags.includes('veg') || tags.includes('fiber'))) score += 30;
     if (remProt >= 10 && pr.protein >= 7) score += 25;
     if (needFat && tags.includes('fat')) score += 18;
     if (pr.kcal <= remCal) score += 10;
+    if (lowCarbMode) {
+      if (prCarbs <= 10) score += 22;
+      else if (prCarbs > 25) score -= 35;
+    }
     return { pr, score };
   }).sort((a, b) => b.score - a.score).slice(0, 3);
 
@@ -1530,6 +1577,8 @@ function renderSettings() {
   document.getElementById('profProtein').value = p.proteinTarget;
   document.getElementById('profWater').value = p.waterTarget;
   document.getElementById('profCalMin').value = p.calorieMin;
+  const carbMaxEl = document.getElementById('profCarbMax');
+  if (carbMaxEl) carbMaxEl.value = p.carbMax || 150;
   document.getElementById('profBudget').value = p.dailyBudget;
   const actSel = document.getElementById('profActivity');
   if (actSel) actSel.value = String(p.activityFactor || 1.35);
@@ -2964,6 +3013,8 @@ function initEvents() {
     p.proteinTarget = Number(document.getElementById('profProtein').value) || 120;
     p.waterTarget = Number(document.getElementById('profWater').value) || 3000;
     p.calorieMin = Number(document.getElementById('profCalMin').value) || 1250;
+    const carbMaxInp = document.getElementById('profCarbMax');
+    if (carbMaxInp) p.carbMax = Number(carbMaxInp.value) || 150;
     p.dailyBudget = Number(document.getElementById('profBudget').value) || 300;
     const actSel = document.getElementById('profActivity');
     if (actSel) p.activityFactor = Number(actSel.value) || 1.35;

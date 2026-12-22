@@ -468,6 +468,7 @@ button {
 }
 
 .bar-fill.water { background: var(--water); }
+.bar-fill.carb { background: #0D9488; }
 .bar-fill.cost { background: var(--cost); }
 .bar-fill.warn { background: #F59E0B; }
 .bar-fill.danger { background: var(--danger); }

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=14" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
 </head>
@@ -175,6 +175,14 @@
               <span class="metric-val num" id="valProtein">0 / 120 g</span>
             </div>
             <div class="bar-track"><div id="barProtein" class="bar-fill" style="width:0%"></div></div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-head">
+              <span class="metric-name">碳水化合物（黃金區 <span id="lblCarbRange" class="num">100-150</span>g<span id="lblCarbExTag" style="color:var(--primary);font-size:11px;margin-left:4px;"></span>）</span>
+              <span class="metric-val num" id="valCarbs">0 / 150 g</span>
+            </div>
+            <div class="bar-track"><div id="barCarbs" class="bar-fill carb" style="width:0%"></div></div>
           </div>
 
           <div class="metric-row">
@@ -502,7 +510,7 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;">
             <button id="btnForcePull" class="btn-outline" type="button" style="flex:1;font-size:12px;">⬇️ 強制以雲端最新資料覆蓋本機</button>
-            <span class="helper-text num" style="white-space:nowrap;">版本 v3.6</span>
+            <span class="helper-text num" style="white-space:nowrap;">版本 v3.7</span>
           </div>
 
           <div id="qrBox" class="qr-container" style="display:none;">
@@ -557,6 +565,10 @@
             <div class="field-group">
               <label class="field-label" for="profCalMin">熱量安全下限 (kcal)</label>
               <input id="profCalMin" class="input-box num" type="number" step="50" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="profCarbMax">每日碳水上限 (g)</label>
+              <input id="profCarbMax" class="input-box num" type="number" step="10" />
             </div>
             <div class="field-group">
               <label class="field-label" for="profBudget">每日餐費預算 (元)</label>
@@ -829,6 +841,6 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=14" defer></script>
+  <script src="./app.js?v=15" defer></script>
 </body>
 </html>
