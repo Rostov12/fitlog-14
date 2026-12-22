@@ -620,18 +620,43 @@ function renderToday() {
 
   // Smart Coach Tips
   const tips = [];
+  const isTodayDaytime = currentDate === toLocalDateStr(new Date()) && new Date().getHours() < 19;
   if (totals.kcal > 0 && totals.kcal < p.calorieMin) {
-    tips.push({ cls: 'warn', text: `今日熱量 ${totals.kcal} kcal 低於安全下限 (${p.calorieMin})，可適量補蔬菜與好油避免代謝下降。` });
+    const gapCal = p.calorieMin - totals.kcal;
+    tips.push({
+      cls: isTodayDaytime ? 'info' : 'warn',
+      text: isTodayDaytime
+        ? `目前熱量 ${totals.kcal} kcal，距安全下限 (${p.calorieMin}) 還差 ${gapCal} kcal，後續餐次可補足蛋白、蔬菜與好油。`
+        : `今日熱量 ${totals.kcal} kcal 低於安全下限 (${p.calorieMin})，可適量補蔬菜與好油避免代謝下降。`
+    });
   } else if (totals.kcal >= p.calorieMin && totals.kcal <= p.calorieMax) {
     tips.push({ cls: 'good', text: `熱量落在黃金減脂區（${p.calorieMin}–${p.calorieMax} kcal），預估今日赤字約 ${deficit} kcal！` });
   } else if (totals.kcal > p.calorieMax) {
-    tips.push({ cls: 'warn', text: `今日熱量超出 ${totals.kcal - p.calorieMax} kcal，建議搭配 30 分鐘微汗快走平衡。` });
+    const overKcal = totals.kcal - p.calorieMax;
+    const walkMin = Math.max(15, Math.min(90, Math.round(overKcal / 6)));
+    tips.push({ cls: 'warn', text: `今日熱量超出 ${overKcal} kcal，建議搭配約 ${walkMin} 分鐘微汗快走平衡。` });
   }
 
   if (totals.protein >= p.proteinTarget) {
     tips.push({ cls: 'good', text: `蛋白質已達 ${totals.protein}g，保肌力滿分！` });
   } else if (totals.kcal > 0) {
-    tips.push({ cls: 'info', text: `蛋白質距目標還差 ${Math.max(0, Math.round(p.proteinTarget - totals.protein))}g（約半包高蛋白或 1 顆水煮蛋＋豆漿）。` });
+    const remProt = Math.max(1, Math.round(p.proteinTarget - totals.protein));
+    let protHint = '';
+    if (remProt <= 10) {
+      protHint = '約 1 顆水煮蛋／茶葉蛋，或 1 份毛豆即可達標';
+    } else if (remProt <= 22) {
+      protHint = '約 1 包高蛋白、1 塊雞胸肉，或 1 瓶無糖豆漿＋1 顆蛋';
+    } else if (remProt <= 35) {
+      protHint = '約 1 塊雞胸肉＋1 顆蛋，或 1 包高蛋白＋1 瓶無糖豆漿';
+    } else if (remProt <= 55) {
+      protHint = '約 1 塊雞胸肉＋1 包高蛋白（或 1 份烤雞餐盒＋1 包高蛋白）';
+    } else if (remProt <= 75) {
+      protHint = '約 2 包高蛋白＋1 塊雞胸肉（分午餐與晚餐補齊）';
+    } else {
+      const servings = Math.ceil(remProt / 22);
+      protHint = `約還需 ${servings} 份主蛋白（如高蛋白粉、雞胸肉、烤雞餐盒或豆漿＋水煮蛋分餐補齊）`;
+    }
+    tips.push({ cls: 'info', text: `蛋白質距目標還差 ${remProt}g（${protHint}）。` });
   }
 
   if (totals.kcal > 0 && !totals.tags.has('veg')) {
