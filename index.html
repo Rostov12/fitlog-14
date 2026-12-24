@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=17" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
 </head>
@@ -541,7 +541,7 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;">
             <button id="btnForcePull" class="btn-outline" type="button" style="flex:1;font-size:12px;">⬇️ 強制以雲端最新資料覆蓋本機</button>
-            <span class="helper-text num" style="white-space:nowrap;">版本 v3.9</span>
+            <span class="helper-text num" style="white-space:nowrap;">版本 v3.10</span>
           </div>
 
           <div id="qrBox" class="qr-container" style="display:none;">
@@ -711,6 +711,7 @@
           <span class="field-label" style="margin:0;">份量倍率</span>
           <div class="segmented" id="portionSwitch">
             <button type="button" data-mult="0.5">×0.5</button>
+            <button type="button" data-mult="0.8">×0.8</button>
             <button type="button" class="active" data-mult="1">×1</button>
             <button type="button" data-mult="1.5">×1.5</button>
             <button type="button" data-mult="2">×2</button>
@@ -872,6 +873,6 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=17" defer></script>
+  <script src="./app.js?v=18" defer></script>
 </body>
 </html>
