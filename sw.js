@@ -1,9 +1,9 @@
-const CACHE_NAME = 'fitlog14-v18';
+const CACHE_NAME = 'fitlog14-v19';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=18',
-  './app.js?v=18',
+  './styles.css?v=19',
+  './app.js?v=19',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -26,7 +26,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  if (req.url.includes('api.github.com')) return;
+  if (req.url.includes('api.github.com') || req.url.includes('generativelanguage.googleapis.com')) return;
 
   event.respondWith(
     fetch(req, { cache: 'no-cache' })

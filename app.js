@@ -2,6 +2,7 @@
 
 const STORAGE_KEY = 'fitlog14_state_v1';
 const SYNC_KEY = 'fitlog14_sync_cfg_v1';
+const AI_KEY = 'fitlog14_ai_cfg_v1';
 const DEFAULT_GIST_ID = '468e6b7137ebe99186d1cd414b03a25b';
 const GIST_FILENAME = 'fitlog-data.json';
 
@@ -144,6 +145,8 @@ function showToast(msg) {
 // ================= State & Storage =================
 let state = loadLocalState();
 let syncCfg = loadSyncCfg();
+let aiCfg = loadAiCfg();
+let pendingAiPhotoBase64 = '';
 let currentDate = toLocalDateStr(new Date());
 let activeTab = 'today';
 let chartMode = 'split';
@@ -375,6 +378,37 @@ function loadSyncCfg() {
 
 function saveSyncCfg() {
   localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+}
+
+function loadAiCfg() {
+  try {
+    const raw = localStorage.getItem(AI_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        apiKey: parsed.apiKey || '',
+        model: parsed.model || 'gemini-2.5-flash'
+      };
+    }
+  } catch (e) {}
+  return { apiKey: '', model: 'gemini-2.5-flash' };
+}
+
+function saveAiCfg() {
+  localStorage.setItem(AI_KEY, JSON.stringify(aiCfg));
+}
+
+function updateAiUiStatus() {
+  const tag = document.getElementById('aiStatusTag');
+  const linkBtn = document.getElementById('btnAiGoSettings');
+  const hasKey = !!(aiCfg.apiKey && aiCfg.apiKey.trim());
+  if (tag) {
+    tag.textContent = hasKey ? '已啟用' : '未設定';
+    tag.className = hasKey ? 'pill' : 'pill warn';
+  }
+  if (linkBtn) {
+    linkBtn.textContent = hasKey ? '更換金鑰' : '尚未設定金鑰 ➔';
+  }
 }
 
 function ensureDay(dateStr) {
@@ -1689,6 +1723,11 @@ function renderSettings() {
   const p = state.profile;
   document.getElementById('inputGistId').value = syncCfg.gistId || DEFAULT_GIST_ID;
   document.getElementById('inputGhToken').value = syncCfg.token || '';
+  const gemKeyEl = document.getElementById('inputGeminiKey');
+  const gemModEl = document.getElementById('selectGeminiModel');
+  if (gemKeyEl) gemKeyEl.value = aiCfg.apiKey || '';
+  if (gemModEl) gemModEl.value = aiCfg.model || 'gemini-2.5-flash';
+  updateAiUiStatus();
 
   document.getElementById('profHeight').value = p.heightCm;
   document.getElementById('profAge').value = p.age;
@@ -2040,21 +2079,193 @@ function checkPairingHash() {
     const hash = window.location.hash || '';
     if (hash.startsWith('#sync=')) {
       const payload = atob(decodeURIComponent(hash.slice(6)));
-      const sep = payload.indexOf('|');
-      if (sep > 0) {
-        const gistId = payload.slice(0, sep).trim();
-        const token = payload.slice(sep + 1).trim();
-        if (gistId && token) {
-          syncCfg.gistId = gistId;
-          syncCfg.token = token;
-          saveSyncCfg();
-          history.replaceState(null, '', window.location.pathname + window.location.search);
-          showToast('手機配對成功！正在自動同步雲端資料...');
-          setTimeout(() => syncBidirectional(false), 300);
+      const parts = payload.split('|');
+      const gistId = (parts[0] || '').trim();
+      const token = (parts[1] || '').trim();
+      const gemKey = (parts[2] || '').trim();
+      if (gistId && token) {
+        syncCfg.gistId = gistId;
+        syncCfg.token = token;
+        saveSyncCfg();
+        if (gemKey) {
+          aiCfg.apiKey = gemKey;
+          saveAiCfg();
+          updateAiUiStatus();
         }
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        showToast(gemKey ? '手機配對成功（含 AI 金鑰）！正在自動同步...' : '手機配對成功！正在自動同步雲端資料...');
+        setTimeout(() => syncBidirectional(false), 300);
       }
     }
   } catch (e) {}
+}
+
+// ================= Gemini AI Nutrition Estimator =================
+function compressImageToBase64(file, maxDim = 1024, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('讀取照片失敗'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('照片格式無法解析'));
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl.split(',')[1] || '');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function clearAiMealPhoto() {
+  pendingAiPhotoBase64 = '';
+  const inp = document.getElementById('aiMealPhoto');
+  const wrap = document.getElementById('aiPhotoPreviewWrap');
+  const img = document.getElementById('aiPhotoPreviewImg');
+  if (inp) inp.value = '';
+  if (wrap) wrap.style.display = 'none';
+  if (img) img.src = '';
+}
+
+async function callGeminiNutrition(promptText, imageBase64 = '') {
+  const apiKey = (aiCfg.apiKey || '').trim();
+  if (!apiKey) throw new Error('尚未設定 Gemini API Key');
+
+  const systemPrompt = [
+    '你是台灣專業減脂營養師。請根據使用者的文字描述及/或食物照片（或包裝營養標示照片），估算整份餐點的營養數據。',
+    '規則：',
+    '1. 若為包裝營養標示照片，請直接精準讀取標示數值（注意每一份量與本包裝含幾份）。',
+    '2. 若為家常菜、便當或外食，依台灣食品營養成分資料庫標準做微保守合理估算（含烹調用油）。',
+    '3. 僅回傳嚴格 JSON 物件，不要加任何多餘文字，欄位如下：',
+    '{"name":"簡短清楚的繁體中文餐點名稱(25字內)","kcal":整數,"protein":數字(可到小數1位),"carbs":數字(可到小數1位),"fat":數字(可到小數1位),"cost":整數(若未提價錢填0),"tags":["protein","veg","fat","carb"中符合的項目],"note":"35字內繁體中文簡短估算依據"}'
+  ].join('\n');
+
+  const parts = [{ text: systemPrompt + '\n\n使用者輸入：' + (promptText || '請分析照片中的食物或營養標示') }];
+  if (imageBase64) {
+    parts.push({ inline_data: { mime_type: 'image/jpeg', data: imageBase64 } });
+  }
+
+  const primaryModel = aiCfg.model || 'gemini-2.5-flash';
+  const fallbackModels = primaryModel === 'gemini-2.5-flash'
+    ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
+    : [primaryModel, 'gemini-2.5-flash', 'gemini-2.0-flash'];
+
+  let lastErr = null;
+  for (const model of fallbackModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+    if (!res.ok) {
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const errJson = await res.json();
+        if (errJson?.error?.message) errMsg = errJson.error.message;
+      } catch (e) {}
+      lastErr = new Error(errMsg);
+      if (res.status === 404 || res.status === 429) continue;
+      throw lastErr;
+    }
+    const json = await res.json();
+    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+    return {
+      name: String(parsed.name || promptText || 'AI 估算餐點').slice(0, 40),
+      kcal: Math.max(0, Math.round(Number(parsed.kcal) || 0)),
+      protein: Math.max(0, Math.round((Number(parsed.protein) || 0) * 10) / 10),
+      carbs: Math.max(0, Math.round((Number(parsed.carbs) || 0) * 10) / 10),
+      fat: Math.max(0, Math.round((Number(parsed.fat) || 0) * 10) / 10),
+      cost: Math.max(0, Math.round(Number(parsed.cost) || 0)),
+      tags: Array.isArray(parsed.tags) ? parsed.tags.filter((t) => ['protein', 'veg', 'fat', 'carb'].includes(t)) : [],
+      note: String(parsed.note || '')
+    };
+  }
+  throw lastErr || new Error('AI 估算連線失敗');
+}
+
+async function runAiMealEstimate() {
+  const apiKey = (aiCfg.apiKey || '').trim();
+  if (!apiKey) {
+    showToast('請先到「同步與設定」貼上免費的 Gemini API Key');
+    closeMealModal();
+    switchTab('settings');
+    setTimeout(() => document.getElementById('inputGeminiKey')?.focus(), 150);
+    return;
+  }
+  const promptEl = document.getElementById('aiMealPrompt');
+  const promptText = (promptEl?.value || '').trim();
+  if (!promptText && !pendingAiPhotoBase64) {
+    showToast('請輸入吃了什麼，或拍一張食物／營養標示照片');
+    promptEl?.focus();
+    return;
+  }
+
+  const btn = document.getElementById('btnAiEstimate');
+  const noteBox = document.getElementById('aiEstimateNote');
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '🤖 AI 估算中...';
+  if (noteBox) {
+    noteBox.style.display = 'block';
+    noteBox.textContent = '正在分析餐點熱量與三大營養素，請稍候...';
+  }
+
+  try {
+    const est = await callGeminiNutrition(promptText, pendingAiPhotoBase64);
+    document.getElementById('customMealName').value = est.name;
+    document.getElementById('customMealKcal').value = est.kcal;
+    document.getElementById('customMealP').value = est.protein;
+    document.getElementById('customMealC').value = est.carbs;
+    document.getElementById('customMealF').value = est.fat;
+    if (est.cost > 0) document.getElementById('customMealCost').value = est.cost;
+
+    const tagSet = new Set(est.tags);
+    document.querySelectorAll('#customTagGroup .chip-btn').forEach((b) => {
+      b.classList.toggle('active', tagSet.has(b.dataset.tag));
+    });
+
+    if (noteBox) {
+      noteBox.style.display = 'block';
+      noteBox.textContent = `🤖 估算完成：${est.note || '已自動填入下方欄位，確認無誤後按「加入今日紀錄」即可！'}`;
+    }
+    showToast('✨ AI 估算完成！請確認後點「加入今日紀錄」');
+  } catch (err) {
+    console.error('AI estimate error:', err);
+    if (noteBox) {
+      noteBox.style.display = 'block';
+      noteBox.textContent = `⚠️ 估算失敗：${err.message}`;
+    }
+    showToast(`AI 估算失敗：${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
 }
 
 // ================= Modals =================
@@ -2234,8 +2445,21 @@ function openMealModal(editMealId = null) {
       b.classList.toggle('active', tags.has(b.dataset.tag));
     });
     document.getElementById('chkSaveAsPreset').checked = false;
+    const aiBox = document.getElementById('aiEstimatorBox');
+    if (aiBox) aiBox.style.display = 'none';
     setMealModalTab('custom');
   } else {
+    const aiBox = document.getElementById('aiEstimatorBox');
+    if (aiBox) aiBox.style.display = 'block';
+    const aiPrompt = document.getElementById('aiMealPrompt');
+    if (aiPrompt) aiPrompt.value = '';
+    const aiNote = document.getElementById('aiEstimateNote');
+    if (aiNote) {
+      aiNote.style.display = 'none';
+      aiNote.textContent = '';
+    }
+    clearAiMealPhoto();
+    updateAiUiStatus();
     const h = new Date().getHours();
     const autoType = h < 10 ? 'breakfast' : (h < 15 ? 'lunch' : (h < 21 ? 'dinner' : 'snack'));
     document.getElementById('mealTypeSelect').value = autoType;
@@ -2977,6 +3201,46 @@ function initEvents() {
     btn.addEventListener('click', () => setMealModalTab(btn.dataset.mode));
   });
 
+  // AI Nutrition Estimator events inside Meal Modal
+  const btnJumpAi = document.getElementById('btnJumpAiEstimate');
+  if (btnJumpAi) {
+    btnJumpAi.addEventListener('click', () => {
+      setMealModalTab('custom');
+      setTimeout(() => document.getElementById('aiMealPrompt')?.focus(), 80);
+    });
+  }
+  const btnAiGoSettings = document.getElementById('btnAiGoSettings');
+  if (btnAiGoSettings) {
+    btnAiGoSettings.addEventListener('click', () => {
+      closeMealModal();
+      switchTab('settings');
+      setTimeout(() => document.getElementById('inputGeminiKey')?.focus(), 120);
+    });
+  }
+  const aiPhotoInput = document.getElementById('aiMealPhoto');
+  if (aiPhotoInput) {
+    aiPhotoInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showToast('正在壓縮照片...');
+        const b64 = await compressImageToBase64(file, 1024, 0.78);
+        pendingAiPhotoBase64 = b64;
+        const img = document.getElementById('aiPhotoPreviewImg');
+        const wrap = document.getElementById('aiPhotoPreviewWrap');
+        if (img) img.src = `data:image/jpeg;base64,${b64}`;
+        if (wrap) wrap.style.display = 'inline-block';
+        showToast('照片已就緒！點「AI 自動估算」即可分析');
+      } catch (err) {
+        showToast(`照片載入失敗：${err.message}`);
+      }
+    });
+  }
+  const btnClearPhoto = document.getElementById('btnClearAiPhoto');
+  if (btnClearPhoto) btnClearPhoto.addEventListener('click', clearAiMealPhoto);
+  const btnAiEstimate = document.getElementById('btnAiEstimate');
+  if (btnAiEstimate) btnAiEstimate.addEventListener('click', runAiMealEstimate);
+
   // Portion multiplier, search & tag filter inside Quick Add
   document.querySelectorAll('#portionSwitch button').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3179,7 +3443,9 @@ function initEvents() {
       return;
     }
     const baseUrl = window.location.origin + window.location.pathname;
-    const encoded = encodeURIComponent(btoa(`${gistId}|${token}`));
+    const gemKey = (aiCfg.apiKey || '').trim();
+    const rawPair = gemKey ? `${gistId}|${token}|${gemKey}` : `${gistId}|${token}`;
+    const encoded = encodeURIComponent(btoa(rawPair));
     const pairUrl = `${baseUrl}#sync=${encoded}`;
 
     const qrBox = document.getElementById('qrBox');
@@ -3199,6 +3465,52 @@ function initEvents() {
       qrCanvas.textContent = pairUrl;
     }
   });
+
+  // Gemini AI Settings
+  const btnToggleGem = document.getElementById('btnToggleGeminiVis');
+  if (btnToggleGem) {
+    btnToggleGem.addEventListener('click', () => {
+      const inp = document.getElementById('inputGeminiKey');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      btnToggleGem.textContent = isPw ? '隱藏' : '顯示';
+    });
+  }
+  const btnSaveAi = document.getElementById('btnSaveAiCfg');
+  if (btnSaveAi) {
+    btnSaveAi.addEventListener('click', () => {
+      aiCfg.apiKey = (document.getElementById('inputGeminiKey')?.value || '').trim();
+      aiCfg.model = document.getElementById('selectGeminiModel')?.value || 'gemini-2.5-flash';
+      saveAiCfg();
+      updateAiUiStatus();
+      showToast(aiCfg.apiKey ? 'AI 營養估算金鑰已儲存！' : '已清除 AI 金鑰');
+    });
+  }
+  const btnTestAi = document.getElementById('btnTestAiCfg');
+  if (btnTestAi) {
+    btnTestAi.addEventListener('click', async () => {
+      aiCfg.apiKey = (document.getElementById('inputGeminiKey')?.value || '').trim();
+      aiCfg.model = document.getElementById('selectGeminiModel')?.value || 'gemini-2.5-flash';
+      saveAiCfg();
+      updateAiUiStatus();
+      if (!aiCfg.apiKey) {
+        showToast('請先貼上 Gemini API Key');
+        return;
+      }
+      const orig = btnTestAi.textContent;
+      btnTestAi.disabled = true;
+      btnTestAi.textContent = '測試中...';
+      try {
+        const res = await callGeminiNutrition('一顆水煮蛋');
+        showToast(`連線成功！測試估算：${res.name} ${res.kcal} kcal / 蛋白 ${res.protein}g`);
+      } catch (err) {
+        showToast(`連線失敗：${err.message}`);
+      } finally {
+        btnTestAi.disabled = false;
+        btnTestAi.textContent = orig;
+      }
+    });
+  }
 
   // Profile Save
   document.getElementById('btnSaveProfile').addEventListener('click', () => {
@@ -3287,6 +3599,7 @@ window.addEventListener('DOMContentLoaded', () => {
   checkPairingHash();
   initEvents();
   updateSyncUiStatus();
+  updateAiUiStatus();
   renderToday();
   handleUrlShortcuts();
 

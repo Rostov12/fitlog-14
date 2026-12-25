@@ -1386,6 +1386,121 @@ button {
   margin: 14px 0;
 }
 
+/* v4.0 AI Nutrition Estimator */
+.ai-jump-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  border: 1.5px solid #A7F3D0;
+  background: linear-gradient(135deg, #ECFDF5 0%, #F0F9FF 100%);
+  color: #065F46;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.ai-jump-btn:active {
+  transform: scale(0.99);
+  border-color: var(--primary);
+}
+
+.ai-box {
+  background: linear-gradient(135deg, #F0FDF4 0%, #F0F9FF 100%);
+  border: 1.5px solid #A7F3D0;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.ai-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ai-box-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #065F46;
+}
+
+.ai-cfg-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #A7F3D0;
+}
+
+.ai-textarea {
+  min-height: 60px;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.45;
+  background: #FFFFFF;
+}
+
+.ai-photo-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #FFFFFF;
+}
+
+.ai-photo-preview {
+  position: relative;
+  display: inline-block;
+  margin-top: 8px;
+}
+
+.ai-photo-preview img {
+  max-height: 110px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1.5px solid #A7F3D0;
+  display: block;
+}
+
+.ai-photo-clear {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-note-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #BAE6FD;
+  font-size: 12px;
+  color: #0F172A;
+  line-height: 1.45;
+}
+
 @media (min-width: 640px) {
   .modal-backdrop {
     align-items: center;
